@@ -254,9 +254,10 @@ runr start worker --worktree ../app-fix   # or add one from it
 Any directory inside the work tree will do, so an agent can pass `--worktree .`. runr
 refuses when none of the projects is in that repository, or when a project's directory
 doesn't exist in the work tree (build output that isn't there yet, say). The directory is
-kept for the rest of the session: `r` and `runr restart` run the project there again, and a
-project that was already running moves there when it is restarted. `runr status --json`
-shows it as `dir`, the project's log says `starting: go run . (in ~/code/app-fix/src/api)`,
+kept for the rest of the session: `r` and `runr restart` run the project there again.
+`runr start --worktree` leaves projects that are running already where they are, such as a
+dependency you run from the main checkout; `runr restart --worktree` moves them.
+`runr status --json` shows it as `dir`, the project's log says `starting: go run . (in ~/code/app-fix/src/api)`,
 and the sidebar shows the work tree's branch. An `env_file` is still read from the
 configured dir (files like `.env` usually aren't checked in), and `runr up --last` starts
 from the configured dirs again.

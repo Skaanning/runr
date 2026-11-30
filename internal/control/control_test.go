@@ -369,8 +369,9 @@ func TestActions(t *testing.T) {
 		{Op: OpStart, Names: []string{"backend", "web"}}, // anything: the supervisor resolves names
 		{Op: OpStop, Names: []string{"db"}},
 		{Op: OpRestart, Names: []string{"api", "db"}},
-		// Dirs are set first, by name; stop leaves them alone.
-		{Op: OpStart, Names: []string{"web"}, Dirs: map[string]string{"web": "/wt/web", "api": "/wt/api"}},
+		// Dirs are set first, by name; stop leaves them alone, and start
+		// those of projects running already (db).
+		{Op: OpStart, Names: []string{"web"}, Dirs: map[string]string{"web": "/wt/web", "api": "/wt/api", "db": "/wt/db"}},
 		{Op: OpStop, Names: []string{"db"}, Dirs: map[string]string{"db": "/wt/db"}},
 		{Op: OpRestart, Names: []string{"db"}, Dirs: map[string]string{"db": "/wt/db"}},
 	} {
@@ -398,11 +399,18 @@ func TestActions(t *testing.T) {
 		{Request{Op: OpRestart, Names: []string{"broken"}}, "broken: it broke"},
 		{Request{Op: OpStart, Names: []string{"broken"}}, "it broke"},
 		{Request{Op: OpStart, Names: []string{"web"}, Dirs: map[string]string{"broken": "/wt"}}, "it broke"},
+		// Names are checked before any dir is set.
+		{Request{Op: OpRestart, Names: []string{"db", "web"}, Dirs: map[string]string{"db": "/wt/unchecked"}}, "not in this session: web"},
 		{Request{Op: OpDown}, "this session can't be stopped from outside"},
 	}
 	for _, c := range errs {
 		if _, err := collect(t, s.Path(), c.req); err == nil || err.Error() != c.want {
 			t.Errorf("%+v: err = %v, want %q", c.req, err, c.want)
+		}
+	}
+	for _, call := range target.recorded() {
+		if strings.Contains(call, "/wt/unchecked") {
+			t.Errorf("a failed restart set a dir: %q", call)
 		}
 	}
 }
