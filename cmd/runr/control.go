@@ -401,8 +401,11 @@ func newActionCmd(a action) *cobra.Command {
 		"isn't done before --timeout."
 	if a.op != control.OpStop {
 		long += "\n\nWith --worktree <dir>, the projects in the same git repository as <dir> run from\n" +
-			"that work tree from now on (see runr up --worktree). One that is running already\n" +
-			"moves there when it is restarted."
+			"that work tree from now on (see runr up --worktree)."
+		if a.op == control.OpStart {
+			long += " Those running already, such as\n" +
+				"dependencies, stay where they are; runr restart --worktree moves them."
+		}
 	}
 	cmd := &cobra.Command{
 		Use:               a.op + " <name...>",
