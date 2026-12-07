@@ -14,11 +14,12 @@ import (
 	"github.com/Skaanning/runr/internal/config"
 )
 
-// settingsScreen opens the settings page on a 120x30 launcher and returns
-// the rows inside its pane.
+// settingsScreen opens the settings page on a 400x30 launcher, wide enough
+// for long temporary directories (macOS, Windows), and returns the rows
+// inside its pane.
 func settingsScreen(t *testing.T, m *launcherModel) []string {
 	t.Helper()
-	m.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
+	m.Update(tea.WindowSizeMsg{Width: 400, Height: 30})
 	if m.settings == nil {
 		m.Update(key("s"))
 	}
