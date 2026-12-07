@@ -31,7 +31,7 @@ var wordmark = [3]string{
 // showWordmark reports whether the launcher shows the wordmark: on tall
 // terminals, while the list is shown.
 func (m *launcherModel) showWordmark() bool {
-	return m.height >= wordmarkMinHeight && m.form == nil && m.confirm == nil && m.picker == nil && m.output == nil
+	return m.height >= wordmarkMinHeight && m.form == nil && m.confirm == nil && m.picker == nil && m.settings == nil && m.output == nil
 }
 
 // wordmarkRows renders the wordmark with the size of the registry next to
@@ -43,15 +43,12 @@ func (m *launcherModel) wordmarkRows() []string {
 		frame = m.intro.lines(m.st.profile)
 	}
 	for i, line := range wordmark {
-		letters := []rune(line)
 		var b strings.Builder
 		b.WriteString(strings.Repeat(" ", listIndent))
 		if i < len(frame) {
 			b.WriteString(frame[i])
 		} else {
-			for k, style := range m.st.wordmark {
-				b.WriteString(style.Render(string(letters[k*3 : k*3+3])))
-			}
+			b.WriteString(wordmarkRow(m.st, line))
 		}
 		switch {
 		case i == 1:
@@ -64,6 +61,16 @@ func (m *launcherModel) wordmarkRows() []string {
 		rows = append(rows, b.String())
 	}
 	return append(rows, "")
+}
+
+// wordmarkRow renders a row of the wordmark, each letter in its color.
+func wordmarkRow(st *styles, line string) string {
+	letters := []rune(line)
+	var b strings.Builder
+	for k, style := range st.wordmark {
+		b.WriteString(style.Render(string(letters[k*3 : k*3+3])))
+	}
+	return b.String()
 }
 
 // registrySize returns e.g. "4 projects · 2 groups".

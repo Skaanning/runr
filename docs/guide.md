@@ -235,8 +235,9 @@ shows the dir as written in the config. In the project form, `$RUNR_ROOT` is dra
 accent color (yellow while the variable isn't set), and the line under the field shows where
 it points: `✓ exists · ~/work/api`.
 
-If `RUNR_ROOT` isn't set, projects that use it get a warning (`dir: $RUNR_ROOT is not set`)
-and `runr up` refuses to start them; the other projects work as usual.
+The launcher's settings page (`s`) shows where it points. If `RUNR_ROOT` isn't set,
+projects that use it get a warning (`dir: $RUNR_ROOT is not set`) and `runr up` refuses to
+start them; the other projects work as usual.
 
 ### Worktrees
 
@@ -315,6 +316,7 @@ branch. On terminals shorter than 20 rows the `runr` mark makes room for the lis
 | `c` | Copy the command line that starts the project under the cursor the way runr does: `cd` to its directory, runr's default variables, its `env_file` and `env`, then the command, e.g. `cd ~/code/api && env FORCE_COLOR=1 … PORT=8080 /bin/sh -c 'go run .'` (`cmd.exe` syntax on Windows). It goes to the clipboard through the terminal (OSC 52; in tmux, `set-clipboard on`) and is shown on the bottom line |
 | `t` | Pick a color theme; the launcher previews the theme under the cursor, `enter` saves it, `esc` keeps the old one |
 | `a` | Play the intro animation again (see [Animations](#animations)) |
+| `s` | Settings: the intro animation's effect and mode, and where `RUNR_ROOT` points (see below) |
 | `q`, `esc` | Quit |
 
 ![The new-project form, filled in](images/new-project.png)
@@ -344,6 +346,18 @@ skips it) or `off`, the default. `animation` picks the effect: one of the 38 of
 `fireworks`, …) or `random` for a different one each time. Once it is done the launcher is
 drawn in its theme again. `a` plays it again. The `logo` mode needs the `runr` mark, so it
 plays only on terminals of 20 rows or more.
+
+### Settings
+
+`s` opens the settings page. `↑↓` move between the animation and the mode, `←→` change them,
+and the preview plays the effect on the `runr` mark as you go (`space` plays it again).
+`enter` on the animation opens a list of every effect with a line about each; type to filter.
+`ctrl+s` (or `enter` on the mode) saves to the config and plays the intro; `esc` leaves
+without saving.
+
+The page also shows where `RUNR_ROOT` points, whether that directory exists and how many
+projects use it, or how to set it when it isn't set (see [Sharing a config](#sharing-a-config)).
+It is an environment variable, so it can't be changed from runr: set it in your shell profile.
 
 ## The running view
 

@@ -51,6 +51,7 @@ type launcherModel struct {
 	form     *editForm              // open project or group form, or nil
 	confirm  *confirmation          // open delete confirmation, or nil
 	picker   *picker                // open branch or theme picker, or nil
+	settings *settingsPage          // open settings page (s), or nil
 	ask      *question              // open question in the help line (pull?), or nil
 	output   []string               // output of a failed git action, shown until the next key
 	skipped  bool                   // output is about skipped repositories only (P), not failures
@@ -119,7 +120,11 @@ func (m *launcherModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case gitMsg, gitTickMsg:
 		return m, m.git.update(msg, m.gitDirs)
 	case introTickMsg:
-		return m, m.intro.update(msg)
+		cmd := m.intro.update(msg)
+		if m.settings != nil {
+			cmd = tea.Batch(cmd, m.settings.preview.update(msg))
+		}
+		return m, cmd
 	case tea.KeyPressMsg:
 		if m.intro.playing(config.AnimationScreen) { // any key skips it
 			m.intro.stop()
@@ -186,6 +191,8 @@ func (m *launcherModel) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.updateConfirm(msg)
 	case m.picker != nil:
 		return m, m.updatePicker(msg)
+	case m.settings != nil:
+		return m, m.updateSettings(msg)
 	case m.ask != nil:
 		if msg, ok := msg.(tea.KeyPressMsg); ok {
 			m.notice = ""
@@ -283,6 +290,8 @@ func (m *launcherModel) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, nil
 			}
 			return m, m.playIntro()
+		case "s":
+			return m, m.openSettings()
 		case "c":
 			if it, ok := m.current(); ok && !it.group {
 				var cmd tea.Cmd
@@ -528,7 +537,7 @@ func (m *launcherModel) restoreTheme() {
 
 // busy reports whether something else has the screen.
 func (m *launcherModel) busy() bool {
-	return m.form != nil || m.confirm != nil || m.picker != nil || m.ask != nil || m.output != nil || m.jump
+	return m.form != nil || m.confirm != nil || m.picker != nil || m.settings != nil || m.ask != nil || m.output != nil || m.jump
 }
 
 func (m *launcherModel) updatePicker(msg tea.Msg) tea.Cmd {

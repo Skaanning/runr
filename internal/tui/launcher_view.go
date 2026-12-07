@@ -73,6 +73,10 @@ func (m *launcherModel) renderLauncher() string {
 		}
 		m.top = 0
 	}
+	if m.settings != nil {
+		rows = framed(m.st, m.settingsTitle(), m.st.faint.Render("ctrl+s save"), m.settingsView(m.width-4), m.width)
+		m.top = 0
+	}
 	if m.picker != nil {
 		rows = framed(m.st, m.picker.titleText(), "", m.picker.view(m.width-4, max(body-2, 0)), m.width)
 		m.top = 0
@@ -123,6 +127,8 @@ func (m *launcherModel) statusBar() string {
 		b.mode, b.color = "FAILED", m.st.pal.ansi[ansiRed]
 	case m.picker != nil:
 		b.mode, b.color = m.picker.modeName(), m.st.pal.ansi[ansiBlue]
+	case m.settings != nil:
+		b.mode, b.color = "SETTINGS", m.st.pal.ansi[ansiBlue]
 	case m.ask != nil:
 		b.mode, b.color = strings.ToUpper(m.ask.action), m.st.pal.ansi[ansiBlue]
 	case m.jump:
@@ -324,6 +330,9 @@ func (m *launcherModel) help() string {
 		}
 		return ansi.Truncate(" "+m.st.hintList(keys), m.width, "…")
 	}
+	if m.settings != nil {
+		return ansi.Truncate(" "+m.st.hintList(m.settingsHints()), m.width, "…")
+	}
 	if m.jump {
 		keys := [][2]string{{"letter", "start group · select project"}, {"enter", "start selected"}, {"esc", "done"}}
 		if len(m.bg.sessions()) > 0 {
@@ -361,10 +370,12 @@ func (m *launcherModel) help() string {
 	if len(m.items) > 0 {
 		keys = append(keys, [2]string{"R", "args"})
 	}
+	keys = append(keys, [2]string{"t", "theme"}, [2]string{"/", "jump"})
+	// Narrow terminals drop hints from before q quit first.
 	if m.cfg.Settings.AnimationMode() != config.AnimationOff {
 		keys = append(keys, [2]string{"a", "animate"})
 	}
-	keys = append(keys, [2]string{"t", "theme"}, [2]string{"/", "jump"}, [2]string{"q", "quit"})
+	keys = append(keys, [2]string{"s", "settings"}, [2]string{"q", "quit"})
 	switch {
 	case m.form != nil:
 		return m.formHints()
