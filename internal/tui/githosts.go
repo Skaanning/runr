@@ -149,10 +149,3 @@ func (m *runningModel) fetchAllRepos() tea.Cmd {
 	}
 	return m.gitOps.fetchAllRepos(m.sessionNames(), "no project in this session is in a git repository")
 }
-
-// confirmPullAll asks whether to pull every repository of the session (P).
-func (m *runningModel) confirmPullAll() {
-	if !m.stopping {
-		m.gitOps.confirmPullAll(m.sessionNames(), "no project in this session is in a git repository")
-	}
-}

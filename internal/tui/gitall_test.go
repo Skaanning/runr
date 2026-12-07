@@ -14,7 +14,7 @@ import (
 func TestFetchAll(t *testing.T) {
 	m, sess, f := newGitModel(t)
 	m.Update(tea.WindowSizeMsg{Width: 250, Height: 14}) // room for every hint
-	if got := helpRow(m); !strings.Contains(got, "p  pull  F  fetch all  P  pull all") {
+	if got := helpRow(m); !strings.Contains(got, "p  pull  F  fetch all  /") || strings.Contains(got, "P  ") {
 		t.Errorf("help = %q", got)
 	}
 	m.Update(tea.WindowSizeMsg{Width: 120, Height: 14})
@@ -63,7 +63,6 @@ func TestFetchAllBusy(t *testing.T) {
 	m, _, f := newGitModel(t)
 	m.gitOps.action = "git pull"
 	press(t, m, "F")
-	press(t, m, "P")
 	if m.notice != "git pull is still running" || len(f.fetches) != 0 || m.confirm != nil {
 		t.Errorf("notice %q, fetches %q, question %v", m.notice, f.fetches, m.confirm != nil)
 	}
@@ -74,46 +73,12 @@ func TestFetchAllBusy(t *testing.T) {
 	}
 }
 
-func TestPullAll(t *testing.T) {
-	m, sess, f := newGitModel(t)
-	f.status["/r/infra"] = gitinfo.Status{Branch: "main", Commit: "a1b2c3d4e5", Upstream: "origin/main", Changed: true}
-	f.pulledTo = map[string]gitinfo.Status{"/r/app": {Branch: "main", Commit: "9d7ae2a000", Upstream: "origin/main"}}
-	f.pullOut = "Updating 0123456..9d7ae2a\nFast-forward\n"
-
-	press(t, m, "P")
-	if m.confirm == nil {
-		t.Fatalf("no question; notice %q", m.notice)
-	}
-	if got := helpRow(m); !strings.HasPrefix(got, " Pull 2 repos? infra (db) · app (api, Worker)") {
-		t.Errorf("question = %q", got)
-	}
-	press(t, m, "y")
-	if !slices.Equal(f.pulls, []string{"/r/app"}) {
-		t.Errorf("pulled %q", f.pulls)
-	}
-	if m.notice != "pulled 1 · skipped 1" || m.gitOps.action != "" {
-		t.Errorf("notice %q, action %q", m.notice, m.gitOps.action)
-	}
-	wantAPI := []string{"$ git pull --ff-only --no-rebase", "Updating 0123456..9d7ae2a", "Fast-forward", "pulled main 0123456 → 9d7ae2a"}
-	if !slices.Equal(sess.notes["api"], wantAPI) {
-		t.Errorf("api notes = %q", sess.notes["api"])
-	}
-	if want := []string{"pulled main 0123456 → 9d7ae2a (git pull run for api, same repository)"}; !slices.Equal(sess.notes["worker"], want) {
-		t.Errorf("worker notes = %q", sess.notes["worker"])
-	}
-	if want := []string{"git pull skipped: there are uncommitted changes to tracked files"}; !slices.Equal(sess.notes["db"], want) {
-		t.Errorf("db notes = %q", sess.notes["db"])
-	}
-	if len(sess.calls) != 0 {
-		t.Errorf("session calls %q (nothing is restarted)", sess.calls)
-	}
-
-	// esc cancels; nothing is pulled.
-	f.pulls = nil
-	press(t, m, "P")
-	press(t, m, "esc")
-	if m.confirm != nil || len(f.pulls) != 0 {
-		t.Errorf("cancelled: pulls %q", f.pulls)
+// The running view pulls one project at a time (p); P is the launcher's.
+func TestNoPullAllInRunningView(t *testing.T) {
+	m, _, f := newGitModel(t)
+	m.Update(key("P"))
+	if m.confirm != nil || len(f.pulls) != 0 || m.gitOps.action != "" {
+		t.Errorf("P: question %v, pulls %q", m.confirm != nil, f.pulls)
 	}
 }
 

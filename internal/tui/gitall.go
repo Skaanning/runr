@@ -12,9 +12,10 @@ import (
 	"github.com/Skaanning/runr/internal/gitinfo"
 )
 
-// F fetches and P pulls every repository at once: those of the session in
-// the running view, those of every registered project (F) or of the
-// selection (P) in the launcher. runr never fetches on its own.
+// F fetches every repository at once: those of the session in the running
+// view, those of every registered project in the launcher. P pulls those of
+// the selection, in the launcher only (the running view's p pulls the
+// selected project). runr never fetches on its own.
 
 const maxFetches = 4 // repositories fetched at the same time
 

@@ -435,7 +435,6 @@ so for 5 seconds.
 | `b` | Switch the selected project's git repository to another branch (see [Git](#git)) |
 | `p` | Pull the selected project's git repository (`git pull --ff-only`), after confirming |
 | `F` | Fetch the git repositories of every project in the session |
-| `P` | Pull the git repositories of every project in the session, after confirming |
 | `/` | Search the output; `enter` jumps to the newest match, `esc` cancels |
 | `n` / `N` | Next newer / older match |
 | `e` / `E` | Jump to the next newer / older error line (see [Errors](#errors)) |
@@ -761,9 +760,10 @@ is left to you:
   or error to the bottom line. In the launcher, git's output is shown when it fails. Running
   processes are not restarted; press `r` if your dev server doesn't reload by itself.
 
-`F` and `P` do the same for every repository at once — in the running view those of the
-session's projects; in the launcher `F` covers all registered projects and `P` the selection
-(or the group or project under the cursor):
+`F` and `P` do the same for several repositories at once. `F` covers, in the running view,
+the session's projects, and in the launcher all registered projects. `P` is the launcher's
+only (the running view pulls one project at a time with `p`): it covers the selection, or
+the group or project under the cursor:
 
 - `F` runs `git fetch` in each repository, four at a time, then reads the state again, so
   the `↑n` / `↓n` markers are current. The bottom line sums it up (`fetched 3 repos ·
@@ -772,8 +772,7 @@ session's projects; in the launcher `F` covers all registered projects and `P` t
 - `P` asks first, listing the repositories (`Pull 2 repos? infra (db) · app (api, worker)`),
   then pulls them one at a time like `p`. Repositories that `p` would refuse (uncommitted
   changes, no upstream, …) are skipped, not fatal. The bottom line sums it up (`pulled 2 ·
-  up to date 1 · skipped 1`), with the details in each project's log (in the launcher: the
-  skipped and failed ones in place of the list).
+  up to date 1 · skipped 1`), with the skipped and failed ones shown in place of the list.
 - git never prompts: it gets no input, credential prompts are off and `ssh` runs in
   batch mode, so a pull that needs a password or passphrase fails instead of hanging — use
   an SSH agent or a credential helper. A `GIT_SSH_COMMAND` of your own is used as is; a

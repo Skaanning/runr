@@ -73,7 +73,7 @@ Works on Linux, macOS and Windows.
   [Using runr from an AI coding agent](docs/guide.md#using-runr-from-an-ai-coding-agent)).
 - **Clean shutdowns:** everything stops in reverse dependency order, and a project's
   `stop_cmd` cleans up what it leaves behind when it has to be killed, e.g. Docker containers.
-- **Git:** see each project's branch and changes, switch branches, fetch and pull all.
+- **Git:** see each project's branch and changes, switch branches, fetch all, pull.
 - **Import** projects from a `Procfile` or a Docker Compose file.
 - **Logs** saved to files on demand or for every session, plain output when piped, and color
   themes.

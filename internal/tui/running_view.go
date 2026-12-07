@@ -690,7 +690,7 @@ func (m *runningModel) help() string {
 		}
 	}
 	if m.git != nil && len(m.git.repos.ByRoot) > 0 {
-		keys = append(keys, [2]string{"F", "fetch all"}, [2]string{"P", "pull all"})
+		keys = append(keys, [2]string{"F", "fetch all"})
 	}
 	keys = append(keys, [2]string{"/", "search"})
 	if m.hasErrors() {

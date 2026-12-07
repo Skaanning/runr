@@ -703,8 +703,6 @@ func (m *runningModel) handleKey(msg tea.KeyPressMsg) tea.Cmd {
 		return m.openPorts()
 	case "F":
 		return m.fetchAllRepos()
-	case "P":
-		m.confirmPullAll()
 	case "w":
 		return m.saveLog()
 	case "c":
