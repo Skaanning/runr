@@ -156,6 +156,8 @@ backend = ["db", "api"]
 | `scrollback_lines` | `10000` | Lines of output kept per process |
 | `theme` | `"terminal"` | Colors of the TUI: `terminal` (your terminal's own colors), `catppuccin`, `tokyo-night`, `gruvbox` or `nord`. See [Themes](#themes). |
 | `theme_background` | `false` | Paint the theme's background and text color behind the whole TUI instead of letting your terminal's show through. See [Themes](#themes). |
+| `animation_mode` | `"off"` | What the launcher's intro animates: `off`, `logo` (the runr wordmark) or `screen` (the whole launcher). See [Animations](#animations). |
+| `animation` | `"random"` | The intro's effect: `random` or one of the effects listed in the launcher's settings (`s`), e.g. `matrix`, `decrypt`, `rain`, `burn` |
 | `show_all` | `true` | List the registered projects that aren't running in the running view's sidebar, below the session's (`a` toggles it for a session) |
 | `log_dir` | — | Directory where every session appends each project's output to `<project>.log`, e.g. `"~/.local/state/runr/logs"`; `runr up --log-dir` overrides it (see [Saving logs](#saving-logs)) |
 | `error_pattern` | `'(?i)\b(error\|panic\|fatal\|exception\|traceback)\b'` | The [regular expression](https://pkg.go.dev/regexp/syntax) that marks a line of output as an error (see [Errors](#errors)), matched without the line's colors |

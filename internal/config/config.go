@@ -50,6 +50,26 @@ type Settings struct {
 	ThemeBackgroundValue bool     `toml:"theme_background,omitempty"`
 	LogDirValue          string   `toml:"log_dir,omitempty"`
 	ErrorPatternValue    string   `toml:"error_pattern,omitempty"`
+	AnimationValue       string   `toml:"animation,omitempty"`
+	AnimationModeValue   string   `toml:"animation_mode,omitempty"`
+}
+
+// Animation is the effect the launcher's intro plays, one of
+// AnimationNames(); "random" picks one each time.
+func (s Settings) Animation() string {
+	if s.AnimationValue == "" {
+		return AnimationRandom
+	}
+	return s.AnimationValue
+}
+
+// AnimationMode is what the launcher's intro animates, one of
+// AnimationModes: nothing (off, the default), the wordmark, or the screen.
+func (s Settings) AnimationMode() string {
+	if s.AnimationModeValue == "" {
+		return AnimationOff
+	}
+	return s.AnimationModeValue
 }
 
 // ErrorPattern is the regular expression that marks a line of output as an

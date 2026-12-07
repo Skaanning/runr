@@ -186,6 +186,17 @@ func TestValidateErrors(t *testing.T) {
 			[]string{`settings: theme: unknown theme "solarized" (one of terminal, catppuccin, tokyo-night, gruvbox, nord)`},
 		},
 		{
+			"unknown animation",
+			func(c *Config) {
+				c.Settings.AnimationValue = "sparkle"
+				c.Settings.AnimationModeValue = "full"
+			},
+			[]string{
+				`settings: animation: unknown animation "sparkle" (random or an effect name; see the launcher's settings, s)`,
+				`settings: animation_mode: unknown mode "full" (one of off, logo, screen)`,
+			},
+		},
+		{
 			"bad error_pattern",
 			func(c *Config) { c.Settings.ErrorPatternValue = "(error" },
 			[]string{"settings: error_pattern: invalid regex: error parsing regexp: missing closing ): `(error`"},

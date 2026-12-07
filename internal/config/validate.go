@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/vyrx-dev/tarang/effects"
 )
 
 // Issue is a single validation finding about a project, group or setting.
@@ -73,6 +75,12 @@ func (c *Config) Validate() (warnings []Issue, err error) {
 	}
 	if t := c.Settings.ThemeValue; t != "" && !slices.Contains(ThemeNames, t) {
 		addErr("settings", "", "theme", "unknown theme %q (one of %s)", t, strings.Join(ThemeNames, ", "))
+	}
+	if a := c.Settings.AnimationValue; a != "" && !slices.Contains(AnimationNames(), a) {
+		addErr("settings", "", "animation", "unknown animation %q (random or an effect name; see the launcher's settings, s)", a)
+	}
+	if m := c.Settings.AnimationModeValue; m != "" && !slices.Contains(AnimationModes, m) {
+		addErr("settings", "", "animation_mode", "unknown mode %q (one of %s)", m, strings.Join(AnimationModes, ", "))
 	}
 	if _, err := regexp.Compile(c.Settings.ErrorPatternValue); err != nil {
 		addErr("settings", "", "error_pattern", "invalid regex: %v", err)
@@ -214,6 +222,24 @@ var ColorNames = []string{
 	"black", "red", "green", "yellow", "blue", "magenta", "cyan", "white",
 	"bright-black", "bright-red", "bright-green", "bright-yellow",
 	"bright-blue", "bright-magenta", "bright-cyan", "bright-white",
+}
+
+// The values of animation_mode, and the animation that picks an effect at
+// random.
+const (
+	AnimationOff    = "off"
+	AnimationLogo   = "logo"
+	AnimationScreen = "screen"
+	AnimationRandom = "random"
+)
+
+// AnimationModes are the values of animation_mode; the first is the default.
+var AnimationModes = []string{AnimationOff, AnimationLogo, AnimationScreen}
+
+// AnimationNames returns the values of animation: "random", then every
+// effect tarang has, sorted.
+func AnimationNames() []string {
+	return append([]string{AnimationRandom}, effects.Names()...)
 }
 
 // ThemeNames are the UI's color themes; the first is the default.

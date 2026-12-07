@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -376,6 +377,29 @@ func TestTheme(t *testing.T) {
 	}
 	if got := c.Settings.Theme(); got != "nord" {
 		t.Errorf("theme = %q", got)
+	}
+	if _, err := c.Validate(); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestAnimation(t *testing.T) {
+	if got := (Settings{}).Animation(); got != "random" {
+		t.Errorf("default animation = %q", got)
+	}
+	if got := (Settings{}).AnimationMode(); got != "off" {
+		t.Errorf("default animation_mode = %q", got)
+	}
+	names := AnimationNames()
+	if len(names) < 2 || names[0] != "random" || !slices.Contains(names, "matrix") {
+		t.Errorf("AnimationNames() = %v", names)
+	}
+	c, err := Load(writeFile(t, "[settings]\nanimation = \"matrix\"\nanimation_mode = \"screen\"\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a, m := c.Settings.Animation(), c.Settings.AnimationMode(); a != "matrix" || m != "screen" {
+		t.Errorf("animation = %q, mode = %q", a, m)
 	}
 	if _, err := c.Validate(); err != nil {
 		t.Error(err)
