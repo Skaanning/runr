@@ -86,10 +86,10 @@ func (m *runningModel) styleOf(name string) lipgloss.Style {
 }
 
 // startIdle starts a project that isn't in the session, with its
-// dependencies, as if it was picked with +.
+// dependencies.
 func (m *runningModel) startIdle(name string) {
 	if !m.stopping {
-		m.startPicked(pickerItem{name: name, label: m.labelOf(name)})
+		m.startProject(name)
 	}
 }
 

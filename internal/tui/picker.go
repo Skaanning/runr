@@ -11,12 +11,11 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-// pickerItem is something to pick: a group or project to start, a branch or
-// a theme. Items of a section follow each other.
+// pickerItem is something to pick: a branch, a port, a folder, a theme or
+// an effect. Items of a section follow each other.
 type pickerItem struct {
 	name    string // identifies the item
 	label   string // shown name; the filter's matches are highlighted in it
-	group   bool
 	section string // heading of the item's section, e.g. "Local"; empty: none
 	mark    string // styled, before the label, e.g. a color dot
 	track   string // after the label, e.g. "↑2 ↓1"

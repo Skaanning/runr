@@ -2,7 +2,6 @@ package tui
 
 import (
 	"errors"
-	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -676,20 +675,6 @@ func (m *runningModel) handleKey(msg tea.KeyPressMsg) tea.Cmd {
 		if name := m.selectedIdle(); name != "" {
 			m.startIdle(name)
 		}
-	case "+":
-		if m.stopping {
-			return nil
-		}
-		empty := "everything is running"
-		if m.showAll {
-			empty = "no groups to start (projects start from the sidebar)"
-		}
-		var cmd tea.Cmd
-		m.picker, cmd = newPicker(m.st, &picker{
-			title: "start", action: "start", empty: empty, noun: "item", items: m.pickerItems(),
-			pick: func(it pickerItem) tea.Cmd { m.startPicked(it); return nil },
-		})
-		return cmd
 	case "/":
 		m.editing, m.prevSearch = true, m.search
 		m.input.Reset()
@@ -804,71 +789,28 @@ func (m *runningModel) handleConfirmKey(msg tea.KeyPressMsg) tea.Cmd {
 	return cmd
 }
 
-// pickerItems lists the groups with something left to start and, unless
-// the sidebar lists every project, the projects that are not running or
-// waiting to run.
-func (m *runningModel) pickerItems() []pickerItem {
-	running := func(name string) bool {
-		e := m.byName[name]
-		return e != nil && canStop(e.info.State)
-	}
-	var items []pickerItem
-	for _, g := range slices.Sorted(maps.Keys(m.cfg.Groups)) {
-		resolved, err := m.cfg.Resolve(g)
-		if err != nil || !slices.ContainsFunc(resolved, func(n string) bool { return !running(n) }) {
-			continue
-		}
-		items = append(items, pickerItem{
-			name: g, label: g, group: true, section: "Groups", info: strings.Join(m.cfg.Groups[g], ", "),
-		})
-	}
-	for _, name := range slices.Sorted(maps.Keys(m.cfg.Projects)) {
-		if running(name) || m.showAll {
-			continue
-		}
-		p := m.cfg.Projects[name]
-		it := pickerItem{name: name, label: p.Label(name), section: "Projects", mark: m.dot(name)}
-		if e := m.byName[name]; e != nil && e.info.State != supervisor.Pending {
-			it.mark += " " + m.st.stateIcon(e.info.State, spinner(m.now()))
-			it.right = e.info.State.String()
-		}
-		if len(p.DependsOn) > 0 {
-			it.info = "needs " + strings.Join(p.DependsOn, ", ")
-		}
-		items = append(items, it)
-	}
-	return items
-}
-
-// dot renders a dot in the project's color.
-func (m *runningModel) dot(name string) string {
-	return lipgloss.NewStyle().Foreground(m.st.color(m.cfg.ColorOf(name))).Render("●")
-}
-
-// startPicked starts a group or project chosen in the picker, with its
+// startProject starts a project that isn't running, with its
 // dependencies, and adds it to the sidebar and the title.
-func (m *runningModel) startPicked(it pickerItem) {
-	resolved, err := m.cfg.Resolve(it.name)
+func (m *runningModel) startProject(name string) {
+	resolved, err := m.cfg.Resolve(name)
 	if err == nil {
 		err = m.checkDirs(resolved)
 	}
 	if err == nil {
-		err = m.sess.Start(it.name)
+		err = m.sess.Start(name)
 	}
 	if err != nil {
 		m.report(err)
 		return
 	}
-	known := m.byName[it.name] != nil
-	for _, name := range resolved { // in the supervisor's order: dependencies first
-		m.entry(name)
+	known := m.byName[name] != nil
+	for _, n := range resolved { // in the supervisor's order: dependencies first
+		m.entry(n)
 	}
-	if !slices.Contains(m.titles, it.name) && (it.group || !known) {
-		m.titles = append(m.titles, it.name)
+	if !slices.Contains(m.titles, name) && !known {
+		m.titles = append(m.titles, name)
 	}
-	if !it.group {
-		m.selectEntry(m.indexOf(it.name))
-	}
+	m.selectEntry(m.indexOf(name))
 }
 
 // checkDirs reports projects that would be started but whose working

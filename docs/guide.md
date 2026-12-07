@@ -406,7 +406,8 @@ layout without the pane borders.
 Below the session's processes, under `not running`, the `processes` pane lists the other
 registered projects, dimmed; select one and press `s` or `enter` to start it (with its
 dependencies). Turn that list off on the launcher's settings page (`s`, the `sidebar` row),
-which writes `show_all = false` to your [personal settings](#personal-settings). When something
+which writes `show_all = false` to your [personal settings](#personal-settings); projects
+outside the session then start from the launcher, as do groups. When something
 crashes or is blocked, or a port it needs is taken, a toast in the corner of the output says
 so for 5 seconds.
 
@@ -428,7 +429,6 @@ so for 5 seconds.
 | `R` | Restart the selected process with extra arguments, added to the end of its command; the input starts with its current ones, and an empty one removes them. They are kept for later restarts and shown in the title of the project's own log |
 | `s` | Stop the selected process, or start it (with its dependencies) if it isn't running |
 | `enter` | Start the selected project if it's one of those not running |
-| `+` | Start a group, or another project when the sidebar doesn't list them all (type to filter, `enter` to start, `esc` to close) |
 | `!` | Select the project of the newest toast |
 | `i` | Attach to the selected process to type into it (`pty = true` projects; see [Typing into a program](#typing-into-a-program)); `ctrl+q` detaches |
 | `o` | Open the selected process's port (`http://localhost:<port>`) in the browser; asks which one when it listens on several |

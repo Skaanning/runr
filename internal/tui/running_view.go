@@ -673,12 +673,9 @@ func (m *runningModel) help() string {
 		stop = "stop"
 	}
 	// Hints are dropped from the end of the middle when narrow.
-	keys := [][2]string{{"↑↓", "select"}, {"tab", view}, {"r", "restart"}, {"s", stop}, {"+", "start"}}
+	keys := [][2]string{{"↑↓", "select"}, {"tab", view}, {"r", "restart"}, {"s", stop}}
 	if m.selectedIdle() != "" {
-		keys = [][2]string{{"↑↓", "select"}, {"tab", view}, {"s", "start"}, {"+", "start"}}
-	}
-	if m.showAll {
-		keys[len(keys)-1][1] = "group" // projects start from the sidebar
+		keys = [][2]string{{"↑↓", "select"}, {"tab", view}, {"s", "start"}}
 	}
 	if e := m.selectedEntry(); e != nil && m.selectedIdle() == "" && e.info.State.Alive() && len(m.ports.get(e.info.Name)) > 0 {
 		keys = append(keys, [2]string{"o", "open"})

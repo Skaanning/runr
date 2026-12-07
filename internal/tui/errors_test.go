@@ -84,7 +84,7 @@ func TestRunningErrors(t *testing.T) {
 		t.Errorf("help = %q", got)
 	}
 	m.Update(key("esc"))
-	if got := helpRow(m); strings.Contains(got, "error") || strings.Contains(m.render(), yellow) {
+	if got := helpRow(m); strings.Contains(got, "next/prev error") || strings.Contains(m.render(), yellow) {
 		t.Errorf("esc did not clear: %q", got)
 	}
 }

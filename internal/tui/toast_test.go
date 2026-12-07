@@ -198,7 +198,7 @@ func TestNoToastForUnchangedState(t *testing.T) {
 
 func TestToastHiddenUnderPicker(t *testing.T) {
 	m, _ := newTestModel(t, 96, 16)
-	m.Update(key("+"))
+	openTestPicker(m)
 	m.Update(eventsMsg{events: []supervisor.Event{crash("api", 1)}})
 	for _, r := range screen(m) {
 		if strings.Contains(r, "crashed ·") {

@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -709,111 +710,35 @@ func newPickerModel(t *testing.T) (*runningModel, *fakeSession) {
 	return m, sess
 }
 
-func TestPickerItems(t *testing.T) {
-	m, _ := newPickerModel(t)
-	m.Update(tea.WindowSizeMsg{Width: 80, Height: 16})
-	m.Update(key("+"))
-	want := []string{
-		"›   type to filter                                5 items",
-		"Groups",
-		"▌  jobs    worker",
-		"tools   worker, docs",
-		"Projects",
-		"● cron",
-		"● docs",
-		"● Worker  needs db",
+// openTestPicker opens a picker of the config's projects over the log, as
+// the running view's pickers (branches, ports) do.
+func openTestPicker(m *runningModel) {
+	var items []pickerItem
+	for _, name := range slices.Sorted(maps.Keys(m.cfg.Projects)) {
+		items = append(items, pickerItem{name: name, label: m.labelOf(name)})
 	}
-	if got := logRows(m); strings.Join(got, "\n") != strings.Join(want, "\n") {
-		t.Fatalf("picker:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
-	}
-	if got := helpRow(m); got != "  type  to filter  ↑↓  select  enter  start  esc  cancel" {
-		t.Fatalf("help = %q", got)
-	}
-
-	typeText(m, "WOR") // matches the display name, ignoring case; q-like keys are text
-	if got := strings.Join(logRows(m), ","); !strings.HasPrefix(got, "› WOR ") || !strings.HasSuffix(got, " 1/5,Projects,▌● Worker  needs db") {
-		t.Fatalf("filtered = %q", got)
-	}
-	if !strings.Contains(m.render(), m.st.accent.Bold(true).Render("Wor")) {
-		t.Error("the match is not highlighted")
-	}
-	typeText(m, "x")
-	if got := logRows(m)[1]; got != "no matches" {
-		t.Fatalf("filtered = %q", got)
-	}
-	m.Update(key("esc"))
-	if m.picker != nil || len(logRows(m)) > 0 {
-		t.Fatal("esc did not close the picker")
-	}
+	m.picker, _ = newPicker(m.st, &picker{
+		title: "test", action: "pick", noun: "item", items: items,
+		pick: func(pickerItem) tea.Cmd { return nil },
+	})
 }
 
-func TestPickerStartsProject(t *testing.T) {
+// + no longer opens a picker: groups start from the launcher, projects
+// from the sidebar.
+func TestNoStartPicker(t *testing.T) {
 	m, sess := newPickerModel(t)
 	m.Update(key("+"))
-	typeText(m, "wor")
-	m.Update(key("enter"))
-	if got := strings.Join(sess.calls, ","); got != "start worker" {
-		t.Fatalf("calls = %q", got)
+	if m.picker != nil || len(sess.calls) != 0 {
+		t.Fatalf("+: picker open %v, calls %q", m.picker != nil, sess.calls)
 	}
-	if m.picker != nil {
-		t.Fatal("picker still open")
-	}
-	got := screen(m)
-	if got := statusRow(m); !strings.HasPrefix(got, "  FOLLOW  backend + worker ") {
-		t.Fatalf("status bar = %q", got)
-	}
-	if !strings.HasPrefix(got[5], "│ ▌○ Worker") {
-		t.Fatalf("sidebar row = %q, want the new project selected", got[5])
-	}
-}
-
-func TestPickerStartsGroup(t *testing.T) {
-	m, sess := newPickerModel(t)
-	m.Update(key("+"))
-	m.Update(key("enter")) // jobs
-	if got := strings.Join(sess.calls, ","); got != "start jobs" {
-		t.Fatalf("calls = %q", got)
-	}
-	if got := statusRow(m); !strings.HasPrefix(got, "  FOLLOW  backend + jobs ") {
-		t.Fatalf("status bar = %q", got)
-	}
-	if m.selected != 0 {
-		t.Fatal("starting a group changed the selection")
-	}
-
-	// The project is now in the session; picking it again (e.g. after a crash)
-	// leaves the title alone.
-	m.Update(eventsMsg{events: []supervisor.Event{state("worker", supervisor.Crashed)}})
-	m.Update(key("+"))
-	typeText(m, "worker")
-	if got := logRows(m)[2]; !strings.HasPrefix(got, "▌● ✗ Worker  needs db") || !strings.HasSuffix(got, "crashed") {
-		t.Fatalf("item = %q", got)
-	}
-	m.Update(key("enter"))
-	if got := statusRow(m); !strings.HasPrefix(got, "  FOLLOW  backend + jobs ") {
-		t.Fatalf("status bar = %q", got)
-	}
-}
-
-func TestPickerMissingDir(t *testing.T) {
-	m, sess := newPickerModel(t)
-	m.Update(key("+"))
-	m.Update(key("down"))
-	m.Update(key("enter")) // tools: docs has no dir
-	if len(sess.calls) != 0 {
-		t.Fatalf("calls = %q", sess.calls)
-	}
-	if got := helpRow(m); !strings.HasPrefix(got, ` cannot start: project "docs": dir: `) {
-		t.Fatalf("help = %q", got)
-	}
-	if !strings.HasPrefix(statusRow(m), "  FOLLOW  backend ") {
-		t.Fatalf("status bar = %q", statusRow(m))
+	if got := helpRow(m); strings.Contains(got, "+  ") {
+		t.Errorf("help = %q", got)
 	}
 }
 
 func TestPickerCtrlCQuits(t *testing.T) {
 	m, sess := newPickerModel(t)
-	m.Update(key("+"))
+	openTestPicker(m)
 	typeText(m, "q")
 	if sess.stopAll != 0 {
 		t.Fatal("q in the filter quit")
@@ -821,10 +746,6 @@ func TestPickerCtrlCQuits(t *testing.T) {
 	m.Update(key("ctrl+c"))
 	if sess.stopAll != 1 || m.picker != nil {
 		t.Fatalf("stopAll = %d, picker open = %v", sess.stopAll, m.picker != nil)
-	}
-	m.Update(key("+"))
-	if m.picker != nil {
-		t.Fatal("picker opened while stopping")
 	}
 }
 
@@ -838,7 +759,7 @@ func TestRunningPasteSearchesAndFilters(t *testing.T) {
 	}
 
 	m, _ = newPickerModel(t)
-	m.Update(key("+"))
+	openTestPicker(m)
 	m.Update(tea.PasteMsg{Content: "cron"})
 	if it, ok := m.picker.selected(); !ok || it.name != "cron" || len(m.picker.filtered) != 1 {
 		t.Fatalf("after pasting a filter: %d items, on %q", len(m.picker.filtered), it.name)

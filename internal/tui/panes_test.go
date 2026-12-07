@@ -39,7 +39,7 @@ func TestPaneLayout(t *testing.T) {
 		"│                           ││                                         │",
 		"╰───────────────────────────╯╰─────────────────────────────────────────╯",
 		"  FOLLOW  backend  ● 1 ⠋ 1 ✗ 1                               db  14:32",
-		"  ↑↓  select  tab  view  r  restart  s  stop  +  group  q  quit",
+		"  ↑↓  select  tab  view  r  restart  s  stop  /  search  q  quit",
 	}
 	if got := screen(m); strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("screen:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
@@ -79,9 +79,9 @@ func TestPaneModesAndBorders(t *testing.T) {
 	check("SEARCH", "\x1b[36m") // accent
 	m.Update(key("esc"))
 
-	m.Update(key("+"))
-	check("START", "\x1b[36m")
-	if got := screen(m)[0]; !strings.Contains(got, "╭─ start ─") {
+	openTestPicker(m)
+	check("PICK", "\x1b[36m")
+	if got := screen(m)[0]; !strings.Contains(got, "╭─ test ─") {
 		t.Errorf("picker pane title = %q", got)
 	}
 	m.Update(key("esc"))
@@ -119,7 +119,7 @@ func TestWheelScrollsLog(t *testing.T) {
 	}
 
 	// While a picker is open, the wheel leaves the log alone.
-	m.Update(key("+"))
+	openTestPicker(m)
 	m.Update(tea.MouseWheelMsg{Button: tea.MouseWheelUp})
 	m.Update(key("esc"))
 	if !m.view().following() {
@@ -164,9 +164,13 @@ func TestRenderFitsEverySize(t *testing.T) {
 	for _, w := range []int{minWidth, minWidth + 7, paneMinWidth - 1, paneMinWidth, paneMinWidth + 1, 72, 100} {
 		for _, h := range []int{minHeight, minHeight + 1, paneMinHeight - 1, paneMinHeight, paneMinHeight + 1, 16} {
 			m, _ := newPaneModel(t, w, h)
-			for _, keys := range [][]string{nil, {"down", "tab"}, {"+"}} {
+			for _, keys := range [][]string{nil, {"down", "tab"}, {"picker"}} {
 				for _, k := range keys {
-					m.Update(key(k))
+					if k == "picker" {
+						openTestPicker(m)
+					} else {
+						m.Update(key(k))
+					}
 				}
 				rows := strings.Split(m.render(), "\n")
 				if len(rows) != h {

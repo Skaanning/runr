@@ -167,9 +167,9 @@ func TestProcessesFadeWhilePicking(t *testing.T) {
 	if !strings.Contains(m.render(), m.st.accent.Bold(true).Render("processes")) {
 		t.Fatal("the processes pane isn't in the accent")
 	}
-	m.Update(key("+"))
+	openTestPicker(m)
 	out := m.render()
-	if !strings.Contains(out, m.st.faint.Render("processes")) || !strings.Contains(out, m.st.heading.Render("start")) {
+	if !strings.Contains(out, m.st.faint.Render("processes")) || !strings.Contains(out, m.st.heading.Render("test")) {
 		t.Error("the processes pane doesn't fade while the picker is open")
 	}
 }

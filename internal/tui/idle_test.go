@@ -79,9 +79,6 @@ func TestIdleSetting(t *testing.T) {
 	if len(m.idle) != 0 || strings.Contains(strings.Join(screen(m), "\n"), "not running") {
 		t.Fatal("projects not started are listed with show_all = false")
 	}
-	if got := helpRow(m); !strings.Contains(got, "+  start") {
-		t.Errorf("help = %q, want + start", got)
-	}
 }
 
 func TestIdleSelectAndStart(t *testing.T) {
