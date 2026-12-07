@@ -22,7 +22,7 @@ const introEvery = time.Second / 30
 // Many effects reveal a number of characters per frame, so at their own
 // timing a full screen takes up to minutes (swarm: 100 s at 180x50); the
 // wordmark keeps their own timing.
-const screenIntroDuration = 3 * time.Second
+const screenIntroDuration = 5 * time.Second
 
 // introTickMsg advances the intro it belongs to; at is when it fired. Ticks
 // of an older generation are ignored, so a replay never runs two loops.
