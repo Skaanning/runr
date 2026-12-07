@@ -91,8 +91,9 @@ func startSession(t *testing.T) (stop func()) {
 		"db":  {Cmd: "echo db up; echo 'ERROR boom'; exec sleep 30", DisplayName: "Database"},
 		"api": {Cmd: "echo api up; exec sleep 30"},
 	}, "db", "api")
-	waitOutput(t, s.out, "db up")
-	waitOutput(t, s.out, "api up")
+	// Not "db up" alone: runr's "starting: echo db up; …" line has it too.
+	waitOutput(t, s.out, "│ db up")
+	waitOutput(t, s.out, "│ api up")
 	return s.stop
 }
 
@@ -225,7 +226,9 @@ func TestLogsUntilCommand(t *testing.T) {
 		"db":  {Cmd: "exec sleep 30"}, // the session goes on while api restarts
 		"api": {Cmd: "echo api up; exec sleep 30"},
 	}, "db", "api")
-	waitOutput(t, sess.out, "api up")
+	// api's own line, not runr's "starting: echo api up; …", which comes
+	// first: else api's line may only arrive once runr logs has started.
+	waitOutput(t, sess.out, "│ api up")
 
 	// A line printed before runr logs started doesn't count.
 	out, _, err := run(t, "logs", "api", "--until", "^api up$", "--timeout", "300ms")
@@ -288,7 +291,7 @@ func TestActionCommands(t *testing.T) {
 		"bad":  {Cmd: "echo oops; exit 2"},
 		"slow": {Cmd: "exec sleep 30", ReadyLog: "never"},
 	}, "api")
-	waitOutput(t, sess.out, "api up")
+	waitOutput(t, sess.out, "│ api up")
 
 	out := mustRun(t, "restart", "api", "--wait")
 	if !strings.HasPrefix(out, "api running (pid ") {
@@ -322,7 +325,7 @@ func TestDownCommand(t *testing.T) {
 	sess := startSessionWith(t, map[string]*config.Project{
 		"db": {Cmd: "echo up; exec sleep 30"},
 	}, "db")
-	waitOutput(t, sess.out, "up")
+	waitOutput(t, sess.out, "│ up")
 	if out := mustRun(t, "down"); out != "session "+strconv.Itoa(os.Getpid())+" stopped\n" {
 		t.Errorf("down: %q", out)
 	}
@@ -340,7 +343,7 @@ func TestDownForce(t *testing.T) {
 	sess := startSessionWith(t, map[string]*config.Project{
 		"stubborn": {Cmd: "trap '' TERM; echo up; while :; do sleep 0.05; done"},
 	}, "stubborn")
-	waitOutput(t, sess.out, "up")
+	waitOutput(t, sess.out, "│ up")
 	start := time.Now()
 	mustRun(t, "down", "--force")
 	sess.end()

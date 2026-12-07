@@ -19,7 +19,7 @@ func TestLogsEndsQuietlyOnBrokenPipe(t *testing.T) {
 	sess := startSessionWith(t, map[string]*config.Project{
 		"spam": {Cmd: "while :; do echo tick; sleep 0.01; done"},
 	}, "spam")
-	waitOutput(t, sess.out, "tick")
+	waitOutput(t, sess.out, "│ tick")
 
 	r, w, err := os.Pipe()
 	if err != nil {
