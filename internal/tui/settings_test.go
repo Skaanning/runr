@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/vyrx-dev/tarang/effects"
@@ -25,7 +26,7 @@ func settingsScreen(t *testing.T, m *launcherModel) []string {
 	if !strings.HasPrefix(rows[2], "╭─ settings ─") {
 		t.Fatalf("no settings pane:\n%s", strings.Join(rows, "\n"))
 	}
-	return inFrame(rows[3:18])
+	return inFrame(rows[3:20])
 }
 
 func TestSettingsPage(t *testing.T) {
@@ -47,11 +48,14 @@ func TestSettingsPage(t *testing.T) {
 	if !strings.HasPrefix(rows[4], "  preview") || !strings.Contains(rows[6], "space  play again") {
 		t.Errorf("preview rows:\n%s", strings.Join(rows[4:7], "\n"))
 	}
-	if !strings.HasPrefix(rows[8], "  RUNR_ROOT   not saved, e.g. ~/code") {
-		t.Errorf("root row = %q", rows[8])
+	if !strings.HasPrefix(rows[8], "  shutdown    ‹ 5s ›") || !strings.Contains(rows[8], "in the shared config") {
+		t.Errorf("shutdown row = %q", rows[8])
 	}
-	if !strings.HasPrefix(rows[12], "  config      ") || !strings.HasPrefix(rows[13], "  personal    ") || !strings.Contains(rows[13], "local.toml") {
-		t.Errorf("file rows:\n%s", strings.Join(rows[12:14], "\n"))
+	if !strings.HasPrefix(rows[10], "  RUNR_ROOT   not saved, e.g. ~/code") {
+		t.Errorf("root row = %q", rows[10])
+	}
+	if !strings.HasPrefix(rows[14], "  config      ") || !strings.HasPrefix(rows[15], "  personal    ") || !strings.Contains(rows[15], "local.toml") {
+		t.Errorf("file rows:\n%s", strings.Join(rows[14:16], "\n"))
 	}
 	screen := launcherScreen(m)
 	if status := screen[28]; !strings.HasPrefix(status, "  SETTINGS  ") {
@@ -148,7 +152,7 @@ func TestSettingsRoot(t *testing.T) {
 	}
 	info := func() string {
 		rows := settingsScreen(t, m)
-		return strings.Join(rows[8:11], "\n")
+		return strings.Join(rows[10:13], "\n")
 	}
 
 	got := info()
@@ -157,8 +161,7 @@ func TestSettingsRoot(t *testing.T) {
 	}
 
 	// Typing on the root row edits it; q and space are text there.
-	m.Update(key("down"))
-	m.Update(key("down"))
+	m.Update(key("up")) // wraps around to the last row
 	if m.settings.row != settingsRoot || !m.settings.root.Focused() {
 		t.Fatal("the root's field isn't focused")
 	}
@@ -196,6 +199,81 @@ func TestSettingsRoot(t *testing.T) {
 	t.Setenv(config.RootEnvVar, "relative/dir")
 	if got := info(); !strings.Contains(got, "is not an absolute path") {
 		t.Errorf("bad $RUNR_ROOT:\n%s", got)
+	}
+}
+
+func TestSettingsShutdown(t *testing.T) {
+	cfg := launcherConfig(t)
+	cfg.Settings.ShutdownTimeoutValue = config.Duration{Duration: 7 * time.Second}
+	var savedCfg []*config.Config
+	var savedLocal []*config.Local
+	var fail error
+	m := newLauncherModel(cfg, func(c *config.Config) error {
+		if fail != nil {
+			return fail
+		}
+		savedCfg = append(savedCfg, c.Clone())
+		return nil
+	}, newStyles(terminalTheme))
+	m.saveLocal = func(l *config.Local) error {
+		cp := *l
+		savedLocal = append(savedLocal, &cp)
+		return nil
+	}
+	if rows := settingsScreen(t, m); !strings.HasPrefix(rows[8], "  shutdown    ‹ 7s ›") {
+		t.Fatalf("shutdown row = %q", rows[8])
+	}
+	m.Update(key("down"))
+	m.Update(key("down"))
+	if m.settings.row != settingsShutdown {
+		t.Fatalf("row %d", m.settings.row)
+	}
+	// A value of its own is kept among the steps.
+	m.Update(key("left"))
+	if m.settings.shutdown != 5*time.Second {
+		t.Fatalf("left from 7s: %v", m.settings.shutdown)
+	}
+	m.Update(key("right"))
+	m.Update(key("right"))
+	if m.settings.shutdown != 15*time.Second {
+		t.Fatalf("right twice from 5s: %v", m.settings.shutdown)
+	}
+	if rows := settingsScreen(t, m); !strings.HasPrefix(rows[8], "▸ shutdown    ‹ 15s ›") {
+		t.Errorf("shutdown row = %q", rows[8])
+	}
+
+	// A failed save of the config saves nothing.
+	fail = errors.New("read-only")
+	m.Update(key("enter"))
+	if m.settings == nil || len(savedLocal) != 0 || !strings.Contains(m.notice, "can't save the shutdown timeout: read-only") {
+		t.Fatalf("failed save: page open %v, local saves %d, notice %q", m.settings != nil, len(savedLocal), m.notice)
+	}
+	fail = nil
+	m.Update(key("enter"))
+	if len(savedCfg) != 1 || savedCfg[0].Settings.ShutdownTimeout() != 15*time.Second || cfg.Settings.ShutdownTimeout() != 15*time.Second {
+		t.Fatalf("config saves: %d", len(savedCfg))
+	}
+	if len(savedLocal) != 1 || m.settings != nil {
+		t.Errorf("local saves %d, page open %v", len(savedLocal), m.settings != nil)
+	}
+
+	// The default stays out of the file; unchanged, the config isn't saved.
+	m.Update(key("s"))
+	m.settings.shutdown = config.DefaultShutdownTimeout
+	m.Update(key("ctrl+s"))
+	if len(savedCfg) != 2 || savedCfg[1].Settings.ShutdownTimeoutValue.Duration != 0 {
+		t.Fatalf("saving 5s: %+v", savedCfg[len(savedCfg)-1].Settings)
+	}
+	m.Update(key("s"))
+	m.Update(key("ctrl+s"))
+	if len(savedCfg) != 2 {
+		t.Error("the config was saved without a change")
+	}
+
+	for d, want := range map[time.Duration]string{15 * time.Second: "15s", time.Minute: "1m", 90 * time.Second: "1m30s", 500 * time.Millisecond: "500ms"} {
+		if got := formatTimeout(d); got != want {
+			t.Errorf("formatTimeout(%v) = %q", d, got)
+		}
 	}
 }
 

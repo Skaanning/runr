@@ -340,7 +340,7 @@ branch. On terminals shorter than 20 rows the `runr` mark makes room for the lis
 | `c` | Copy the command line that starts the project under the cursor the way runr does: `cd` to its directory, runr's default variables, its `env_file` and `env`, then the command, e.g. `cd ~/code/api && env FORCE_COLOR=1 … PORT=8080 /bin/sh -c 'go run .'` (`cmd.exe` syntax on Windows). It goes to the clipboard through the terminal (OSC 52; in tmux, `set-clipboard on`) and is shown on the bottom line |
 | `t` | Pick a color theme; the launcher previews the theme under the cursor, `enter` saves it, `esc` keeps the old one |
 | `a` | Play the intro animation again (see [Animations](#animations)) |
-| `s` | Settings: the intro animation's effect and mode, and where `$RUNR_ROOT` points (see below) |
+| `s` | Settings: the intro animation's effect and mode, the shutdown timeout, and where `$RUNR_ROOT` points (see below) |
 | `q`, `esc` | Quit |
 
 ![The new-project form, filled in](images/new-project.png)
@@ -375,14 +375,15 @@ plays only on terminals of 20 rows or more.
 
 ### Settings
 
-`s` opens the settings page. `↑↓` move between the animation, the mode and the root; `←→`
-change the animation and the mode, and the preview plays the effect on the `runr` mark as you
-go (`space` plays it again). `enter` on the animation opens a list of every effect with a line
+`s` opens the settings page. `↑↓` move between the animation, the mode, the shutdown timeout
+and the root; `←→` change the animation and the mode, and the preview plays the effect on the
+`runr` mark as you go (`space` plays it again). On the shutdown timeout, `←→` step through
+1 s to 2 min; it is `shutdown_timeout` in the config, so it is shared with the projects. `enter` on the animation opens a list of every effect with a line
 about each; type to filter. On the root, type the directory where you keep your repositories
 (see [Sharing a config](#sharing-a-config)); the page shows whether it exists and how many
 projects use it, and when `RUNR_ROOT` is set in the environment, that it wins. `ctrl+s` (or
-`enter` on the mode or the root) saves to your [personal settings](#personal-settings) and
-plays the intro; `esc` leaves without saving. The page ends with where the config and the
+`enter` anywhere but on the animation) saves: the shutdown timeout to the config, the rest to
+your [personal settings](#personal-settings); then the intro plays; `esc` leaves without saving. The page ends with where the config and the
 personal settings are.
 
 ## The running view

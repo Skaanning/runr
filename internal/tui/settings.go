@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
@@ -13,23 +14,26 @@ import (
 	"github.com/Skaanning/runr/internal/config"
 )
 
-// The settings page (s): the personal settings in local.toml that have no
-// other place in the launcher. The intro animation's effect and mode, with a
-// preview on the wordmark, and the root $RUNR_ROOT falls back to.
+// The settings page (s): the settings that have no other place in the
+// launcher. The intro animation's effect and mode, with a preview on the
+// wordmark, and the root $RUNR_ROOT falls back to, from the personal
+// settings (local.toml); the shutdown timeout, from the shared config.
 
 // settingsPage is the open settings page. Nothing is saved until ctrl+s.
 type settingsPage struct {
-	row     int             // the row under the cursor: settingsEffect, …
-	effect  string          // one of config.AnimationNames()
-	mode    string          // one of config.AnimationModes
-	root    textinput.Model // the saved root, as typed
-	preview intro           // the effect playing on the page's wordmark
+	row      int             // the row under the cursor: settingsEffect, …
+	effect   string          // one of config.AnimationNames()
+	mode     string          // one of config.AnimationModes
+	shutdown time.Duration   // the config's shutdown_timeout
+	root     textinput.Model // the saved root, as typed
+	preview  intro           // the effect playing on the page's wordmark
 }
 
 // The rows of the settings page that can be changed.
 const (
 	settingsEffect = iota
 	settingsMode
+	settingsShutdown
 	settingsRoot
 	settingsRows
 )
@@ -99,7 +103,10 @@ func (m *launcherModel) openSettings() tea.Cmd {
 		s.Text, s.Placeholder, s.Prompt = m.st.plain, m.st.faint, m.st.plain
 	}
 	root.SetStyles(styles)
-	m.settings = &settingsPage{effect: m.cfg.Animation(), mode: m.cfg.AnimationMode(), root: root}
+	m.settings = &settingsPage{
+		effect: m.cfg.Animation(), mode: m.cfg.AnimationMode(),
+		shutdown: m.cfg.Settings.ShutdownTimeout(), root: root,
+	}
 	return m.playPreview()
 }
 
@@ -158,10 +165,16 @@ func (m *launcherModel) updateSettings(msg tea.Msg) tea.Cmd {
 		if k.String() == "left" {
 			step = -1
 		}
-		if p.row == settingsEffect {
+		switch p.row {
+		case settingsEffect:
 			p.effect = cycle(config.AnimationNames(), p.effect, step)
-		} else {
+		case settingsMode:
 			p.mode = cycle(config.AnimationModes, p.mode, step)
+		case settingsShutdown:
+			choices := shutdownChoices(p.shutdown)
+			i := slices.Index(choices, p.shutdown) + step
+			p.shutdown = choices[max(min(i, len(choices)-1), 0)]
+			return nil
 		}
 		return m.playPreview()
 	case "space":
@@ -181,6 +194,31 @@ func (m *launcherModel) settingsRow(row int) tea.Cmd {
 	}
 	p.root.Blur()
 	return nil
+}
+
+// shutdownSteps are the shutdown timeouts ←→ go through.
+var shutdownSteps = []time.Duration{
+	time.Second, 2 * time.Second, 3 * time.Second, 5 * time.Second, 10 * time.Second,
+	15 * time.Second, 20 * time.Second, 30 * time.Second, 45 * time.Second,
+	time.Minute, 2 * time.Minute,
+}
+
+// shutdownChoices returns shutdownSteps with cur among them, in order.
+func shutdownChoices(cur time.Duration) []time.Duration {
+	if slices.Contains(shutdownSteps, cur) {
+		return shutdownSteps
+	}
+	choices := append(slices.Clone(shutdownSteps), cur)
+	slices.Sort(choices)
+	return choices
+}
+
+// formatTimeout writes a timeout the short way: 15s, 1m, 1m30s, 500ms.
+func formatTimeout(d time.Duration) string {
+	if d >= time.Minute && d%time.Minute == 0 {
+		return strconv.Itoa(int(d/time.Minute)) + "m"
+	}
+	return d.String()
 }
 
 // cycle returns the value step places from v in values, wrapping around.
@@ -224,6 +262,20 @@ func (m *launcherModel) saveSettings() tea.Cmd {
 			m.notice = "RUNR_ROOT: " + root + " " + err.Error()
 			return m.settingsRow(settingsRoot)
 		}
+	}
+	if p.shutdown != m.cfg.Settings.ShutdownTimeout() {
+		c := *m.cfg // save only reads it
+		c.Settings.ShutdownTimeoutValue = config.Duration{Duration: p.shutdown}
+		if p.shutdown == config.DefaultShutdownTimeout {
+			c.Settings.ShutdownTimeoutValue = config.Duration{} // the default stays out of the file
+		}
+		if m.save != nil {
+			if err := m.save(&c); err != nil {
+				m.notice = "can't save the shutdown timeout: " + oneLine(err.Error())
+				return nil
+			}
+		}
+		m.cfg.Settings.ShutdownTimeoutValue = c.Settings.ShutdownTimeoutValue
 	}
 	local := m.cfg.Local
 	local.Animation, local.AnimationMode, local.Root = p.effect, p.mode, root
@@ -301,7 +353,10 @@ func (m *launcherModel) settingsView(width int) []string {
 		}
 		rows = append(rows, "  "+label(head)+mark)
 	}
-	rows = append(rows, "")
+	rows = append(rows, "",
+		value(settingsShutdown, "shutdown", formatTimeout(p.shutdown), "before a stopping project is killed · in the shared config"),
+		"",
+	)
 	p.root.SetWidth(max(width-2-labelWidth-1, 10))
 	rows = append(rows, marker(settingsRoot)+label("RUNR_ROOT")+p.root.View())
 	for _, r := range m.rootInfo() {
@@ -378,6 +433,8 @@ func (m *launcherModel) settingsHints() [][2]string {
 		return [][2]string{{"↑↓", "move"}, {"←→", "change"}, {"enter", "list"}, {"space", "preview"}, {"ctrl+s", "save"}, {"esc", "cancel"}}
 	case settingsRoot:
 		return [][2]string{{"type", "a directory"}, {"↑↓", "move"}, {"enter", "save"}, {"esc", "cancel"}}
+	case settingsShutdown:
+		return [][2]string{{"↑↓", "move"}, {"←→", "change"}, {"enter", "save"}, {"esc", "cancel"}}
 	}
 	return [][2]string{{"↑↓", "move"}, {"←→", "change"}, {"enter", "save"}, {"space", "preview"}, {"esc", "cancel"}}
 }
