@@ -285,8 +285,6 @@ func (m *launcherModel) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.confirmPullAll()
 		case "p":
 			return m, m.openPull()
-		case "t":
-			return m, m.openThemes()
 		case "a":
 			if m.cfg.AnimationMode() == config.AnimationOff {
 				m.notice = "the animation is off: s opens the settings"
@@ -486,10 +484,11 @@ func (m *launcherModel) jumpLabelAt(i int) string {
 	return jumpLabel(i)
 }
 
-// openThemes opens the theme picker, on the current theme. The launcher is
-// drawn in the theme under the cursor until one is picked or esc restores
-// the saved one.
+// openThemes opens the theme list over the settings page, on the page's
+// theme. The launcher is drawn in the theme under the cursor; picking one
+// makes it the page's (saved with the page), esc goes back to the page's.
 func (m *launcherModel) openThemes() tea.Cmd {
+	s := m.settings
 	current := m.cfg.Theme()
 	items := make([]pickerItem, len(config.ThemeNames))
 	for i, name := range config.ThemeNames {
@@ -504,47 +503,34 @@ func (m *launcherModel) openThemes() tea.Cmd {
 	}
 	p := &picker{
 		title: "theme", action: "use", mode: "theme", noun: "theme", items: items,
-		pick:    func(it pickerItem) tea.Cmd { m.saveTheme(it.name); return nil },
+		pick:    func(it pickerItem) tea.Cmd { s.theme = it.name; m.st.setTheme(themeNamed(it.name)); return nil },
 		preview: func(it pickerItem) { m.st.setTheme(themeNamed(it.name)) },
-		cancel:  m.restoreTheme,
+		cancel:  func() { m.st.setTheme(themeNamed(s.theme)) },
 	}
 	if !m.st.tints() {
 		p.note = "this terminal shows 16 colors, so runr uses the terminal theme here"
 	}
 	var cmd tea.Cmd
 	m.picker, cmd = newPicker(m.st, p)
-	m.picker.cursor = max(slices.Index(config.ThemeNames, current), 0)
+	m.picker.cursor = max(slices.Index(config.ThemeNames, s.theme), 0)
 	return cmd
 }
 
-// saveTheme makes the named theme the configured one, in the personal
-// settings. A theme set in the config, where themes used to be, is taken
-// out of it.
-func (m *launcherModel) saveTheme(name string) {
-	local := m.cfg.Local
-	local.Theme = name
-	if m.saveLocal != nil {
-		if err := m.saveLocal(&local); err != nil {
-			m.notice = "can't save the theme: " + oneLine(err.Error())
-			m.restoreTheme()
-			return
-		}
-	}
-	m.cfg.Local.Theme = name
-	m.st.setTheme(themeNamed(name))
-	m.notice = "theme set to " + name
+// dropConfigTheme takes a theme set in the config, where themes used to
+// be, out of it once local.toml has one; it returns why it couldn't, or "".
+func (m *launcherModel) dropConfigTheme() string {
 	if m.cfg.Settings.ThemeValue == "" {
-		return
+		return ""
 	}
 	c := *m.cfg // save only reads it
 	c.Settings.ThemeValue = ""
 	if m.save != nil {
 		if err := m.save(&c); err != nil {
-			m.notice += " · can't take the old theme out of the config: " + oneLine(err.Error())
-			return
+			return "can't take the old theme out of the config: " + oneLine(err.Error())
 		}
 	}
 	m.cfg.Settings.ThemeValue = ""
+	return ""
 }
 
 // restoreTheme draws the launcher in the configured theme again.

@@ -27,7 +27,7 @@ func settingsScreen(t *testing.T, m *launcherModel) []string {
 	if !strings.HasPrefix(rows[2], "╭─ settings ─") {
 		t.Fatalf("no settings pane:\n%s", strings.Join(rows, "\n"))
 	}
-	return inFrame(rows[3:20])
+	return inFrame(rows[3:21])
 }
 
 func TestSettingsPage(t *testing.T) {
@@ -40,26 +40,29 @@ func TestSettingsPage(t *testing.T) {
 		t.Fatal("s didn't open the settings with a playing preview")
 	}
 	rows := settingsScreen(t, m)
-	if !strings.HasPrefix(rows[1], "▸ animation   ‹ random ›") || !strings.Contains(rows[1], "a different effect each time") {
-		t.Errorf("animation row = %q", rows[1])
+	if !strings.HasPrefix(rows[1], "▸ theme       ‹ terminal ›") || !strings.Contains(rows[1], "the terminal's own colors") {
+		t.Errorf("theme row = %q", rows[1])
 	}
-	if !strings.HasPrefix(rows[2], "  mode        ‹ off ›") {
-		t.Errorf("mode row = %q", rows[2])
+	if !strings.HasPrefix(rows[2], "  animation   ‹ random ›") || !strings.Contains(rows[2], "a different effect each time") {
+		t.Errorf("animation row = %q", rows[2])
 	}
-	if !strings.HasPrefix(rows[4], "  preview") || !strings.Contains(rows[6], "space  play again") {
-		t.Errorf("preview rows:\n%s", strings.Join(rows[4:7], "\n"))
+	if !strings.HasPrefix(rows[3], "  mode        ‹ off ›") {
+		t.Errorf("mode row = %q", rows[3])
 	}
-	if !strings.HasPrefix(rows[8], "  shutdown    ‹ 5s ›") || !strings.Contains(rows[8], "in the shared config") {
-		t.Errorf("shutdown row = %q", rows[8])
+	if !strings.HasPrefix(rows[5], "  preview") || !strings.Contains(rows[7], "space  play again") {
+		t.Errorf("preview rows:\n%s", strings.Join(rows[5:8], "\n"))
 	}
-	if !strings.HasPrefix(rows[9], "  sidebar     ‹ all projects ›") {
-		t.Errorf("sidebar row = %q", rows[9])
+	if !strings.HasPrefix(rows[9], "  shutdown    ‹ 5s ›") || !strings.Contains(rows[9], "in the shared config") {
+		t.Errorf("shutdown row = %q", rows[9])
 	}
-	if !strings.HasPrefix(rows[11], "  RUNR_ROOT   not saved, e.g. ~/code") {
-		t.Errorf("root row = %q", rows[11])
+	if !strings.HasPrefix(rows[10], "  sidebar     ‹ all projects ›") {
+		t.Errorf("sidebar row = %q", rows[10])
 	}
-	if !strings.HasPrefix(rows[15], "  config      ") || !strings.HasPrefix(rows[16], "  personal    ") || !strings.Contains(rows[16], "local.toml") {
-		t.Errorf("file rows:\n%s", strings.Join(rows[15:17], "\n"))
+	if !strings.HasPrefix(rows[12], "  RUNR_ROOT   not saved, e.g. ~/code") {
+		t.Errorf("root row = %q", rows[12])
+	}
+	if !strings.HasPrefix(rows[16], "  config      ") || !strings.HasPrefix(rows[17], "  personal    ") || !strings.Contains(rows[17], "local.toml") {
+		t.Errorf("file rows:\n%s", strings.Join(rows[16:18], "\n"))
 	}
 	screen := launcherScreen(m)
 	if status := screen[28]; !strings.HasPrefix(status, "  SETTINGS  ") {
@@ -70,6 +73,7 @@ func TestSettingsPage(t *testing.T) {
 	}
 
 	// ←→ change the value under the cursor; the preview plays it.
+	m.Update(key("down"))
 	gen := m.settings.preview.gen
 	m.Update(key("right"))
 	if m.settings.effect != effects.Names()[0] || m.settings.preview.gen == gen {
@@ -107,6 +111,7 @@ func TestSettingsPage(t *testing.T) {
 	// ctrl+s saves to the personal settings and plays the intro.
 	m.Update(key("s"))
 	m.Update(key("down"))
+	m.Update(key("down"))
 	m.Update(key("right")) // logo
 	m.Update(key("up"))
 	m.settings.effect = "matrix"
@@ -130,7 +135,7 @@ func TestSettingsPage(t *testing.T) {
 		t.Fatalf("failed save: page open %v, notice %q", m.settings != nil, m.notice)
 	}
 	fail = nil
-	m.Update(key("down"))
+	m.settingsRow(settingsMode)
 	m.Update(key("enter")) // on the mode row: save
 	if len(saved) != 2 || saved[1].Animation != "" || saved[1].AnimationMode != "" {
 		t.Fatalf("saved %+v", saved[1])
@@ -156,7 +161,7 @@ func TestSettingsRoot(t *testing.T) {
 	}
 	info := func() string {
 		rows := settingsScreen(t, m)
-		return strings.Join(rows[11:14], "\n")
+		return strings.Join(rows[12:15], "\n")
 	}
 
 	got := info()
@@ -213,8 +218,8 @@ func TestSettingsShowAll(t *testing.T) {
 	settingsScreen(t, m)
 	m.settingsRow(settingsShowAll)
 	m.Update(key("right"))
-	if rows := settingsScreen(t, m); !strings.HasPrefix(rows[9], "▸ sidebar     ‹ session only ›") {
-		t.Errorf("sidebar row = %q", rows[9])
+	if rows := settingsScreen(t, m); !strings.HasPrefix(rows[10], "▸ sidebar     ‹ session only ›") {
+		t.Errorf("sidebar row = %q", rows[10])
 	}
 	m.Update(key("ctrl+s"))
 	if len(saved) != 1 || saved[0].ShowAll == nil || *saved[0].ShowAll || m.cfg.ShowAll() {
@@ -262,9 +267,10 @@ func TestSettingsShutdown(t *testing.T) {
 		savedLocal = append(savedLocal, &cp)
 		return nil
 	}
-	if rows := settingsScreen(t, m); !strings.HasPrefix(rows[8], "  shutdown    ‹ 7s ›") {
-		t.Fatalf("shutdown row = %q", rows[8])
+	if rows := settingsScreen(t, m); !strings.HasPrefix(rows[9], "  shutdown    ‹ 7s ›") {
+		t.Fatalf("shutdown row = %q", rows[9])
 	}
+	m.Update(key("down"))
 	m.Update(key("down"))
 	m.Update(key("down"))
 	if m.settings.row != settingsShutdown {
@@ -280,8 +286,8 @@ func TestSettingsShutdown(t *testing.T) {
 	if m.settings.shutdown != 15*time.Second {
 		t.Fatalf("right twice from 5s: %v", m.settings.shutdown)
 	}
-	if rows := settingsScreen(t, m); !strings.HasPrefix(rows[8], "▸ shutdown    ‹ 15s ›") {
-		t.Errorf("shutdown row = %q", rows[8])
+	if rows := settingsScreen(t, m); !strings.HasPrefix(rows[9], "▸ shutdown    ‹ 15s ›") {
+		t.Errorf("shutdown row = %q", rows[9])
 	}
 
 	// A failed save of the config saves nothing.

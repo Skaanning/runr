@@ -74,7 +74,7 @@ func TestLauncherList(t *testing.T) {
 	if !strings.Contains(m.render(), m.st.command.Render("go run .")) {
 		t.Error("the command isn't in its color")
 	}
-	if help := launcherScreen(m)[14]; help != "  ↑↓←→  move  space  select  enter  start  n  new  e  edit  g  group  d  delete  R  args  t  theme  /  jump  q  quit" {
+	if help := launcherScreen(m)[14]; help != "  ↑↓←→  move  space  select  enter  start  n  new  e  edit  g  group  d  delete  R  args  /  jump  s  settings  q  quit" {
 		t.Fatalf("help = %q", help)
 	}
 }
@@ -417,14 +417,29 @@ func newThemeLauncher(t *testing.T, theme string, saved *[]*config.Local, fail *
 	return m
 }
 
+// openThemeList opens the settings page and, on its theme row, the list of
+// themes.
+func openThemeList(t *testing.T, m *launcherModel) {
+	t.Helper()
+	if m.settings == nil {
+		m.Update(key("s"))
+	}
+	m.settingsRow(settingsTheme)
+	m.Update(key("enter"))
+	if m.picker == nil {
+		t.Fatal("enter on the theme row did not open the theme list")
+	}
+}
+
 func TestLauncherThemePicker(t *testing.T) {
 	var saved []*config.Local
 	var fail error
 	m := newThemeLauncher(t, "", &saved, &fail)
 	m.Update(key("t"))
-	if m.picker == nil {
-		t.Fatal("t did not open the theme picker")
+	if m.picker != nil || m.settings != nil {
+		t.Fatal("t still opens something")
 	}
+	openThemeList(t, m)
 	m.Update(tea.WindowSizeMsg{Width: 120, Height: 15})
 	rows := launcherScreen(m)
 	want := []string{
@@ -448,16 +463,20 @@ func TestLauncherThemePicker(t *testing.T) {
 	if m.st.theme.about != catppuccin.about {
 		t.Fatalf("preview = %q, want catppuccin", m.st.theme.about)
 	}
-	m.Update(key("enter"))
-	if m.picker != nil || len(saved) != 1 || saved[0].Theme != "catppuccin" {
-		t.Fatalf("picker open %v, saved %d", m.picker != nil, len(saved))
+	m.Update(key("enter")) // back on the page, in catppuccin, not saved yet
+	if m.picker != nil || m.settings == nil || m.settings.theme != "catppuccin" || len(saved) != 0 || m.st.theme.about != catppuccin.about {
+		t.Fatalf("picker open %v, page theme %q, saved %d", m.picker != nil, m.settings.theme, len(saved))
 	}
-	if m.cfg.Theme() != "catppuccin" || m.st.theme.about != catppuccin.about || m.notice != "theme set to catppuccin" {
+	m.Update(key("ctrl+s"))
+	if len(saved) != 1 || saved[0].Theme != "catppuccin" {
+		t.Fatalf("saved %+v", saved)
+	}
+	if m.cfg.Theme() != "catppuccin" || m.st.theme.about != catppuccin.about || !strings.HasPrefix(m.notice, "theme set to catppuccin · ") {
 		t.Fatalf("theme %q, styles %q, notice %q", m.cfg.Theme(), m.st.theme.about, m.notice)
 	}
 
 	// Reopened, the cursor starts on the saved theme.
-	m.Update(key("t"))
+	openThemeList(t, m)
 	if it, _ := m.picker.selected(); it.name != "catppuccin" {
 		t.Fatalf("cursor on %q, want catppuccin", it.name)
 	}
@@ -467,7 +486,7 @@ func TestLauncherPickerPaste(t *testing.T) {
 	var saved []*config.Local
 	var fail error
 	m := newThemeLauncher(t, "", &saved, &fail)
-	m.Update(key("t"))
+	openThemeList(t, m)
 	m.Update(tea.PasteMsg{Content: "nord"})
 	if it, ok := m.picker.selected(); !ok || it.name != "nord" || len(m.picker.filtered) != 1 {
 		t.Fatalf("after pasting a filter: %d items, on %q", len(m.picker.filtered), it.name)
@@ -481,7 +500,7 @@ func TestLauncherThemePickerCancel(t *testing.T) {
 	var saved []*config.Local
 	var fail error
 	m := newThemeLauncher(t, "nord", &saved, &fail)
-	m.Update(key("t"))
+	openThemeList(t, m)
 	if it, _ := m.picker.selected(); it.name != "nord" {
 		t.Fatalf("cursor on %q, want nord", it.name)
 	}
@@ -495,22 +514,42 @@ func TestLauncherThemePickerCancel(t *testing.T) {
 	if m.picker != nil || len(saved) != 0 || m.cfg.Theme() != "nord" || m.st.theme.about != nord.about {
 		t.Fatalf("picker open %v, saved %d, theme %q, styles %q", m.picker != nil, len(saved), m.cfg.Theme(), m.st.theme.about)
 	}
+
+	// ←→ on the theme row preview too; esc on the page restores the saved one.
+	m.Update(key("left")) // gruvbox
+	if m.settings.theme != "gruvbox" || m.st.theme.about != gruvbox.about {
+		t.Fatalf("left: page theme %q, styles %q", m.settings.theme, m.st.theme.about)
+	}
+	m.Update(key("right"))
+	m.Update(key("right")) // wraps around to terminal
+	if m.settings.theme != "terminal" || m.st.theme.about != terminalTheme.about {
+		t.Fatalf("right twice: page theme %q", m.settings.theme)
+	}
+	m.Update(key("esc"))
+	if m.settings != nil || len(saved) != 0 || m.st.theme.about != nord.about {
+		t.Fatalf("esc: page open %v, saved %d, styles %q", m.settings != nil, len(saved), m.st.theme.about)
+	}
 }
 
 func TestLauncherThemePickerSaveFails(t *testing.T) {
 	var saved []*config.Local
 	fail := errors.New("permission denied")
 	m := newThemeLauncher(t, "", &saved, &fail)
-	m.Update(key("t"))
+	openThemeList(t, m)
 	m.Update(key("up")) // stays on terminal
 	m.Update(key("down"))
 	m.Update(key("down")) // tokyo-night
 	m.Update(key("enter"))
-	if m.cfg.Local.Theme != "" || m.st.theme.about != terminalTheme.about {
-		t.Fatalf("theme %q, styles %q, want the terminal theme kept", m.cfg.Local.Theme, m.st.theme.about)
+	m.Update(key("ctrl+s"))
+	if m.cfg.Local.Theme != "" || m.settings == nil {
+		t.Fatalf("theme %q, page open %v, want the page kept open, nothing saved", m.cfg.Local.Theme, m.settings != nil)
 	}
-	if m.notice != "can't save the theme: permission denied" {
+	if m.notice != "can't save the settings: permission denied" {
 		t.Fatalf("notice = %q", m.notice)
+	}
+	m.Update(key("esc"))
+	if m.st.theme.about != terminalTheme.about {
+		t.Fatalf("styles %q, want the terminal theme back", m.st.theme.about)
 	}
 }
 
@@ -519,7 +558,7 @@ func TestLauncherThemePicker16Colors(t *testing.T) {
 	var fail error
 	m := newThemeLauncher(t, "", &saved, &fail)
 	m.Update(tea.ColorProfileMsg{Profile: colorprofile.ANSI})
-	m.Update(key("t"))
+	openThemeList(t, m)
 	rows := inFrame(launcherScreen(m)[3:11])
 	if rows[2] != "this terminal shows 16 colors, so runr uses the terminal theme here" {
 		t.Fatalf("note = %q", rows[2])
@@ -544,12 +583,13 @@ func TestLauncherThemeMovesFromTheConfig(t *testing.T) {
 		return nil
 	}
 	m.Update(tea.WindowSizeMsg{Width: 120, Height: 14})
-	m.Update(key("t"))
+	openThemeList(t, m)
 	if it, _ := m.picker.selected(); it.name != "gruvbox" {
 		t.Fatalf("cursor on %q, want the config's gruvbox", it.name)
 	}
 	m.Update(key("down")) // nord
 	m.Update(key("enter"))
+	m.Update(key("ctrl+s"))
 	if len(savedLocal) != 1 || savedLocal[0].Theme != "nord" {
 		t.Fatalf("personal settings saved: %+v", savedLocal)
 	}

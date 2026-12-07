@@ -15,14 +15,15 @@ import (
 )
 
 // The settings page (s): the settings that have no other place in the
-// launcher. The intro animation's effect and mode, with a preview on the
-// wordmark, whether the running view lists the projects not started, and
+// launcher. The color theme, previewed on the whole launcher, the intro
+// animation's effect and mode, with a preview on the wordmark, whether the running view lists the projects not started, and
 // the root $RUNR_ROOT falls back to, from the personal settings
 // (local.toml); the shutdown timeout, from the shared config.
 
 // settingsPage is the open settings page. Nothing is saved until ctrl+s.
 type settingsPage struct {
-	row      int             // the row under the cursor: settingsEffect, …
+	row      int             // the row under the cursor: settingsTheme, …
+	theme    string          // one of config.ThemeNames, shown while the page is open
 	effect   string          // one of config.AnimationNames()
 	mode     string          // one of config.AnimationModes
 	shutdown time.Duration   // the config's shutdown_timeout
@@ -33,7 +34,8 @@ type settingsPage struct {
 
 // The rows of the settings page that can be changed.
 const (
-	settingsEffect = iota
+	settingsTheme = iota
+	settingsEffect
 	settingsMode
 	settingsShutdown
 	settingsShowAll
@@ -107,16 +109,18 @@ func (m *launcherModel) openSettings() tea.Cmd {
 	}
 	root.SetStyles(styles)
 	m.settings = &settingsPage{
-		effect: m.cfg.Animation(), mode: m.cfg.AnimationMode(),
+		theme: m.cfg.Theme(), effect: m.cfg.Animation(), mode: m.cfg.AnimationMode(),
 		shutdown: m.cfg.Settings.ShutdownTimeout(), showAll: m.cfg.ShowAll(), root: root,
 	}
 	return m.playPreview()
 }
 
-// closeSettings closes the settings page without saving.
+// closeSettings closes the settings page without saving, back in the
+// configured theme.
 func (m *launcherModel) closeSettings() {
 	m.settings.preview.stop()
 	m.settings = nil
+	m.restoreTheme()
 }
 
 // playPreview plays the page's effect on its wordmark from the start.
@@ -150,7 +154,10 @@ func (m *launcherModel) updateSettings(msg tea.Msg) tea.Cmd {
 	case "ctrl+s":
 		return m.saveSettings()
 	case "enter":
-		if p.row == settingsEffect {
+		switch p.row {
+		case settingsTheme:
+			return m.openThemes()
+		case settingsEffect:
 			return m.openEffects()
 		}
 		return m.saveSettings()
@@ -169,6 +176,10 @@ func (m *launcherModel) updateSettings(msg tea.Msg) tea.Cmd {
 			step = -1
 		}
 		switch p.row {
+		case settingsTheme:
+			p.theme = cycle(config.ThemeNames, p.theme, step)
+			m.st.setTheme(themeNamed(p.theme))
+			return nil
 		case settingsEffect:
 			p.effect = cycle(config.AnimationNames(), p.effect, step)
 		case settingsMode:
@@ -288,6 +299,10 @@ func (m *launcherModel) saveSettings() tea.Cmd {
 		m.cfg.Settings.ShutdownTimeoutValue = c.Settings.ShutdownTimeoutValue
 	}
 	local := m.cfg.Local
+	themeChanged := p.theme != m.cfg.Theme()
+	if themeChanged {
+		local.Theme = p.theme
+	}
 	local.Animation, local.AnimationMode, local.Root = p.effect, p.mode, root
 	local.ShowAll = nil // the config's, or the default, stays out of the file
 	if p.showAll != m.cfg.Settings.ShowAll() {
@@ -308,16 +323,23 @@ func (m *launcherModel) saveSettings() tea.Cmd {
 	rootChanged := local.Root != m.cfg.Local.Root
 	m.cfg.Local = local
 	m.closeSettings()
+	themeNote := ""
+	if themeChanged {
+		themeNote = "theme set to " + p.theme + " · "
+		if why := m.dropConfigTheme(); why != "" {
+			themeNote += why + " · "
+		}
+	}
 	if rootChanged {
 		config.SetSavedRoot(local.Root)
 		m.reload() // directories under $RUNR_ROOT moved
 		m.gitStale = true
 	}
 	if p.mode == config.AnimationOff {
-		m.notice = "settings saved · animation off"
+		m.notice = themeNote + "settings saved · animation off"
 		return nil
 	}
-	m.notice = "animation: " + p.effect + " on the " + map[string]string{config.AnimationLogo: "runr mark", config.AnimationScreen: "whole screen"}[p.mode] + " · a plays it again"
+	m.notice = themeNote + "animation: " + p.effect + " on the " + map[string]string{config.AnimationLogo: "runr mark", config.AnimationScreen: "whole screen"}[p.mode] + " · a plays it again"
 	return m.playIntro()
 }
 
@@ -326,7 +348,7 @@ func (m *launcherModel) settingsView(width int) []string {
 	st, p := m.st, m.settings
 	const labelWidth = 12
 	valueWidth := 0 // the widest value, so the descriptions line up
-	for _, v := range config.AnimationNames() {
+	for _, v := range slices.Concat(config.AnimationNames(), config.ThemeNames) {
 		valueWidth = max(valueWidth, len(v)+4)
 	}
 	label := func(s string) string { return st.faint.Render(pad(s, labelWidth)) }
@@ -343,8 +365,13 @@ func (m *launcherModel) settingsView(width int) []string {
 		}
 		return marker(row) + label(name) + val + "  " + st.faint.Render(about)
 	}
+	themeAbout := themeNamed(p.theme).about
+	if !st.tints() {
+		themeAbout = "this terminal shows 16 colors, so runr uses the terminal theme here"
+	}
 	rows := []string{
 		"",
+		value(settingsTheme, "theme", p.theme, themeAbout),
 		value(settingsEffect, "animation", p.effect, effectAbout[p.effect]),
 		value(settingsMode, "mode", p.mode, modeAbout[p.mode]),
 		"",
@@ -382,7 +409,7 @@ func (m *launcherModel) settingsView(width int) []string {
 		rows = append(rows, "  "+label("config")+config.DisplayPath(path)+st.faint.Render("  (can be shared)"))
 	}
 	if path, err := config.LocalPath(); err == nil {
-		rows = append(rows, "  "+label("personal")+config.DisplayPath(path)+st.faint.Render("  (these settings and the theme)"))
+		rows = append(rows, "  "+label("personal")+config.DisplayPath(path)+st.faint.Render("  (the settings here but the shutdown)"))
 	}
 	return rows
 }
@@ -453,6 +480,8 @@ var showAllAbout = map[bool]string{
 // settingsHints are the help line's keys while the settings page is open.
 func (m *launcherModel) settingsHints() [][2]string {
 	switch m.settings.row {
+	case settingsTheme:
+		return [][2]string{{"↑↓", "move"}, {"←→", "change"}, {"enter", "list"}, {"ctrl+s", "save"}, {"esc", "cancel"}}
 	case settingsEffect:
 		return [][2]string{{"↑↓", "move"}, {"←→", "change"}, {"enter", "list"}, {"space", "preview"}, {"ctrl+s", "save"}, {"esc", "cancel"}}
 	case settingsRoot:

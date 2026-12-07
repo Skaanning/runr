@@ -4,8 +4,8 @@
 #   macOS:   ~/Library/Application Support/runr/local.toml
 #   Windows: %AppData%\runr\local.toml
 #
-# or point runr at it with RUNR_LOCAL_CONFIG=examples/local.toml. The launcher's `t` (theme)
-# and `s` (settings), and `runr theme <name>`, write this file for you; comments like these
+# or point runr at it with RUNR_LOCAL_CONFIG=examples/local.toml. The launcher's settings
+# (`s`) and `runr theme <name>` write this file for you; comments like these
 # are lost when they do.
 
 theme = "terminal"        # terminal (default), catppuccin, tokyo-night, gruvbox or nord

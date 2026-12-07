@@ -345,7 +345,7 @@ func (m *launcherModel) help() string {
 		move = "↑↓←→"
 	}
 	if _, ok := m.currentSession(); ok && m.form == nil && m.confirm == nil {
-		keys := [][2]string{{"↑↓", "move"}, {"enter", "attach"}, {"x", "stop"}, {"n", "new"}, {"t", "theme"}, {"/", "jump"}, {"q", "quit"}}
+		keys := [][2]string{{"↑↓", "move"}, {"enter", "attach"}, {"x", "stop"}, {"n", "new"}, {"/", "jump"}, {"s", "settings"}, {"q", "quit"}}
 		parts := make([]string, len(keys))
 		for i, k := range keys {
 			parts[i] = m.st.hint(k[0], k[1])
@@ -370,7 +370,7 @@ func (m *launcherModel) help() string {
 	if len(m.items) > 0 {
 		keys = append(keys, [2]string{"R", "args"})
 	}
-	keys = append(keys, [2]string{"t", "theme"}, [2]string{"/", "jump"})
+	keys = append(keys, [2]string{"/", "jump"})
 	// Narrow terminals drop hints from before q quit first.
 	if m.cfg.AnimationMode() != config.AnimationOff {
 		keys = append(keys, [2]string{"a", "animate"})

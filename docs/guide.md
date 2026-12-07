@@ -162,7 +162,7 @@ Settings that are yours rather than the team's are kept apart from the config, i
 `~/Library/Application Support/runr/local.toml` on macOS, `%AppData%\runr\local.toml` on
 Windows; `RUNR_LOCAL_CONFIG` points runr at another file). It stays there when
 `RUNR_CONFIG` points the config somewhere else, so a config can be shared as it is. The
-launcher's `t` and `s` and `runr theme <name>` write it; you can also edit it by hand:
+launcher's settings page (`s`) and `runr theme <name>` write it; you can also edit it by hand:
 
 ```toml
 theme = "tokyo-night"
@@ -200,8 +200,10 @@ programs set its colors, which most do. Named project colors
 Themes need a 256-color or true-color terminal; with 16 colors runr uses the `terminal`
 theme.
 
-To try them, press `t` in the launcher: it shows each theme as you move through the list and
-saves the one you pick. `runr theme` lists them and `runr theme <name>` sets one.
+To try them, open the launcher's settings (`s`): on the theme row, `←→` redraw the launcher in
+each theme, and `enter` opens a list of them that does the same as you move through it.
+`ctrl+s` saves the one shown, `esc` keeps the old one. `runr theme` lists them and
+`runr theme <name>` sets one.
 
 ### Project fields
 
@@ -338,7 +340,6 @@ branch. On terminals shorter than 20 rows the `runr` mark makes room for the lis
 | `F` | Fetch the git repositories of all registered projects |
 | `P` | Pull the git repositories of the selection, or of the group or project under the cursor, after confirming |
 | `c` | Copy the command line that starts the project under the cursor the way runr does: `cd` to its directory, runr's default variables, its `env_file` and `env`, then the command, e.g. `cd ~/code/api && env FORCE_COLOR=1 … PORT=8080 /bin/sh -c 'go run .'` (`cmd.exe` syntax on Windows). It goes to the clipboard through the terminal (OSC 52; in tmux, `set-clipboard on`) and is shown on the bottom line |
-| `t` | Pick a color theme; the launcher previews the theme under the cursor, `enter` saves it, `esc` keeps the old one |
 | `a` | Play the intro animation again (see [Animations](#animations)) |
 | `s` | Settings: the intro animation's effect and mode, the shutdown timeout, and where `$RUNR_ROOT` points (see below) |
 | `q`, `esc` | Quit |
@@ -375,8 +376,10 @@ plays only on terminals of 20 rows or more.
 
 ### Settings
 
-`s` opens the settings page. `↑↓` move between the animation, the mode, the shutdown timeout,
-the sidebar and the root; `←→` change the animation and the mode, and the preview plays the effect on the
+`s` opens the settings page. `↑↓` move between the theme, the animation, the mode, the
+shutdown timeout, the sidebar and the root; on the theme, `←→` show the launcher in each
+theme and `enter` opens the list of them (see [Themes](#themes)). `←→` change the animation
+and the mode, and the preview plays the effect on the
 `runr` mark as you go (`space` plays it again). On the shutdown timeout, `←→` step through
 1 s to 2 min; it is `shutdown_timeout` in the config, so it is shared with the projects. On the
 sidebar, `←→` or `space` choose whether the running view lists every registered project
@@ -384,7 +387,7 @@ sidebar, `←→` or `space` choose whether the running view lists every registe
 about each; type to filter. On the root, type the directory where you keep your repositories
 (see [Sharing a config](#sharing-a-config)); the page shows whether it exists and how many
 projects use it, and when `RUNR_ROOT` is set in the environment, that it wins. `ctrl+s` (or
-`enter` anywhere but on the animation) saves: the shutdown timeout to the config, the rest to
+`enter` anywhere but on the theme and the animation) saves: the shutdown timeout to the config, the rest to
 your [personal settings](#personal-settings); then the intro plays; `esc` leaves without saving. The page ends with where the config and the
 personal settings are.
 

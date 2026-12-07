@@ -186,7 +186,7 @@ func TestThemeBackground(t *testing.T) {
 
 	// The theme picker's preview paints too; the terminal theme has no
 	// background of its own.
-	m.Update(key("t"))
+	openThemeList(t, m)
 	m.Update(key("down")) // tokyo-night
 	if v := m.View(); v.BackgroundColor != tokyoNight.light.bg {
 		t.Fatalf("preview background = %v, want tokyo-night day's", v.BackgroundColor)
