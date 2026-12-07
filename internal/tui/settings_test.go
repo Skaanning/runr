@@ -52,11 +52,14 @@ func TestSettingsPage(t *testing.T) {
 	if !strings.HasPrefix(rows[8], "  shutdown    ‹ 5s ›") || !strings.Contains(rows[8], "in the shared config") {
 		t.Errorf("shutdown row = %q", rows[8])
 	}
-	if !strings.HasPrefix(rows[10], "  RUNR_ROOT   not saved, e.g. ~/code") {
-		t.Errorf("root row = %q", rows[10])
+	if !strings.HasPrefix(rows[9], "  sidebar     ‹ all projects ›") {
+		t.Errorf("sidebar row = %q", rows[9])
 	}
-	if !strings.HasPrefix(rows[14], "  config      ") || !strings.HasPrefix(rows[15], "  personal    ") || !strings.Contains(rows[15], "local.toml") {
-		t.Errorf("file rows:\n%s", strings.Join(rows[14:16], "\n"))
+	if !strings.HasPrefix(rows[11], "  RUNR_ROOT   not saved, e.g. ~/code") {
+		t.Errorf("root row = %q", rows[11])
+	}
+	if !strings.HasPrefix(rows[15], "  config      ") || !strings.HasPrefix(rows[16], "  personal    ") || !strings.Contains(rows[16], "local.toml") {
+		t.Errorf("file rows:\n%s", strings.Join(rows[15:17], "\n"))
 	}
 	screen := launcherScreen(m)
 	if status := screen[28]; !strings.HasPrefix(status, "  SETTINGS  ") {
@@ -153,7 +156,7 @@ func TestSettingsRoot(t *testing.T) {
 	}
 	info := func() string {
 		rows := settingsScreen(t, m)
-		return strings.Join(rows[10:13], "\n")
+		return strings.Join(rows[11:14], "\n")
 	}
 
 	got := info()
@@ -200,6 +203,44 @@ func TestSettingsRoot(t *testing.T) {
 	t.Setenv(config.RootEnvVar, "relative/dir")
 	if got := info(); !strings.Contains(got, "is not an absolute path") {
 		t.Errorf("bad $RUNR_ROOT:\n%s", got)
+	}
+}
+
+func TestSettingsShowAll(t *testing.T) {
+	var saved []*config.Local
+	var fail error
+	m := newThemeLauncher(t, "", &saved, &fail)
+	settingsScreen(t, m)
+	m.settingsRow(settingsShowAll)
+	m.Update(key("right"))
+	if rows := settingsScreen(t, m); !strings.HasPrefix(rows[9], "▸ sidebar     ‹ session only ›") {
+		t.Errorf("sidebar row = %q", rows[9])
+	}
+	m.Update(key("ctrl+s"))
+	if len(saved) != 1 || saved[0].ShowAll == nil || *saved[0].ShowAll || m.cfg.ShowAll() {
+		t.Fatalf("saved %+v", saved)
+	}
+
+	// Back to the default: out of the file.
+	m.Update(key("s"))
+	m.settingsRow(settingsShowAll)
+	m.Update(key("space"))
+	m.Update(key("enter"))
+	if len(saved) != 2 || saved[1].ShowAll != nil || !m.cfg.ShowAll() {
+		t.Fatalf("saved %+v", saved[1])
+	}
+
+	// An older config's show_all = false is overridden in local.toml.
+	m.cfg.Settings.ShowAllValue = new(false)
+	m.Update(key("s"))
+	if m.settings.showAll {
+		t.Fatal("the config's show_all isn't the page's value")
+	}
+	m.settingsRow(settingsShowAll)
+	m.Update(key("left"))
+	m.Update(key("ctrl+s"))
+	if len(saved) != 3 || saved[2].ShowAll == nil || !*saved[2].ShowAll || !m.cfg.ShowAll() {
+		t.Fatalf("saved %+v", saved[2])
 	}
 }
 

@@ -126,7 +126,6 @@ so **comments in a hand-edited file are lost** after the next change made throug
 [settings]
 shutdown_timeout = "5s"
 scrollback_lines = 10000
-show_all = true
 
 [projects.api]
 dir = "~/code/api"
@@ -153,7 +152,6 @@ backend = ["db", "api"]
 |---|---|---|
 | `shutdown_timeout` | `"5s"` | How long a stopping process gets before it is killed (Go duration: `500ms`, `10s`, `1m`). Docker Compose projects may need more, e.g. `"15s"`: stopping a Postgres container takes about 10 s |
 | `scrollback_lines` | `10000` | Lines of output kept per process |
-| `show_all` | `true` | List the registered projects that aren't running in the running view's sidebar, below the session's (`a` toggles it for a session) |
 | `log_dir` | — | Directory where every session appends each project's output to `<project>.log`, e.g. `"~/.local/state/runr/logs"`; `runr up --log-dir` overrides it (see [Saving logs](#saving-logs)) |
 | `error_pattern` | `'(?i)\b(error\|panic\|fatal\|exception\|traceback)\b'` | The [regular expression](https://pkg.go.dev/regexp/syntax) that marks a line of output as an error (see [Errors](#errors)), matched without the line's colors |
 
@@ -171,6 +169,7 @@ theme = "tokyo-night"
 animation_mode = "logo"
 animation = "matrix"
 root = "~/code"
+show_all = false
 ```
 
 | Key | Default | Description |
@@ -180,9 +179,10 @@ root = "~/code"
 | `animation_mode` | `"off"` | What the launcher's intro animates: `off`, `logo` (the runr wordmark) or `screen` (the whole launcher). See [Animations](#animations). |
 | `animation` | `"random"` | The intro's effect: `random` or one of the effects listed in the launcher's settings (`s`), e.g. `matrix`, `decrypt`, `rain`, `burn` |
 | `root` | — | Where `$RUNR_ROOT` points while the environment variable isn't set (see [Sharing a config](#sharing-a-config)) |
+| `show_all` | `true` | List the registered projects that aren't running in the running view's sidebar, below the session's (the `sidebar` row of the launcher's settings, `s`) |
 
-Older configs may have `theme` and `theme_background` under `[settings]`; they still apply
-until `local.toml` has its own, and picking a theme moves it there.
+Older configs may have `theme`, `theme_background` and `show_all` under `[settings]`; they
+still apply until `local.toml` has its own, and picking a theme moves it there.
 
 ### Themes
 
@@ -375,10 +375,12 @@ plays only on terminals of 20 rows or more.
 
 ### Settings
 
-`s` opens the settings page. `↑↓` move between the animation, the mode, the shutdown timeout
-and the root; `←→` change the animation and the mode, and the preview plays the effect on the
+`s` opens the settings page. `↑↓` move between the animation, the mode, the shutdown timeout,
+the sidebar and the root; `←→` change the animation and the mode, and the preview plays the effect on the
 `runr` mark as you go (`space` plays it again). On the shutdown timeout, `←→` step through
-1 s to 2 min; it is `shutdown_timeout` in the config, so it is shared with the projects. `enter` on the animation opens a list of every effect with a line
+1 s to 2 min; it is `shutdown_timeout` in the config, so it is shared with the projects. On the
+sidebar, `←→` or `space` choose whether the running view lists every registered project
+(`all projects`) or only the session's (`session only`). `enter` on the animation opens a list of every effect with a line
 about each; type to filter. On the root, type the directory where you keep your repositories
 (see [Sharing a config](#sharing-a-config)); the page shows whether it exists and how many
 projects use it, and when `RUNR_ROOT` is set in the environment, that it wins. `ctrl+s` (or
@@ -403,8 +405,8 @@ layout without the pane borders.
 
 Below the session's processes, under `not running`, the `processes` pane lists the other
 registered projects, dimmed; select one and press `s` or `enter` to start it (with its
-dependencies). Turn that list off with
-`show_all = false` in `[settings]`, or toggle it for a session with `a`. When something
+dependencies). Turn that list off on the launcher's settings page (`s`, the `sidebar` row),
+which writes `show_all = false` to your [personal settings](#personal-settings). When something
 crashes or is blocked, or a port it needs is taken, a toast in the corner of the output says
 so for 5 seconds.
 
@@ -427,7 +429,6 @@ so for 5 seconds.
 | `s` | Stop the selected process, or start it (with its dependencies) if it isn't running |
 | `enter` | Start the selected project if it's one of those not running |
 | `+` | Start a group, or another project when the sidebar doesn't list them all (type to filter, `enter` to start, `esc` to close) |
-| `a` | Show or hide the projects that aren't running |
 | `!` | Select the project of the newest toast |
 | `i` | Attach to the selected process to type into it (`pty = true` projects; see [Typing into a program](#typing-into-a-program)); `ctrl+q` detaches |
 | `o` | Open the selected process's port (`http://localhost:<port>`) in the browser; asks which one when it listens on several |

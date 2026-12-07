@@ -18,8 +18,9 @@ import (
 const LocalEnvVar = "RUNR_LOCAL_CONFIG"
 
 // Local are personal settings, kept apart from the config in local.toml so
-// a config can be shared: the theme, the launcher's intro animation, and
-// where $RUNR_ROOT points when the variable isn't set. Zero values mean
+// a config can be shared: the theme, the launcher's intro animation, whether
+// the running view lists the projects not started, and where $RUNR_ROOT
+// points when the variable isn't set. Zero values mean
 // "use the default"; use the Config methods rather than reading the fields.
 type Local struct {
 	Theme           string `toml:"theme,omitempty"`
@@ -27,6 +28,7 @@ type Local struct {
 	Animation       string `toml:"animation,omitempty"`
 	AnimationMode   string `toml:"animation_mode,omitempty"`
 	Root            string `toml:"root,omitempty"`
+	ShowAll         *bool  `toml:"show_all,omitempty"`
 }
 
 // LocalPath returns the personal settings file: $RUNR_LOCAL_CONFIG if set,
@@ -116,6 +118,16 @@ func (c *Config) ThemeBackground() bool {
 		return *c.Local.ThemeBackground
 	}
 	return c.Settings.ThemeBackground()
+}
+
+// ShowAll reports whether the running view's sidebar also lists the
+// registered projects that haven't been started (default true): from
+// local.toml, or else from the config, where it used to be.
+func (c *Config) ShowAll() bool {
+	if c.Local.ShowAll != nil {
+		return *c.Local.ShowAll
+	}
+	return c.Settings.ShowAll()
 }
 
 // Animation is the effect the launcher's intro plays, one of

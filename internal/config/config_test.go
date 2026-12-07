@@ -385,18 +385,19 @@ func TestTheme(t *testing.T) {
 
 func TestLocal(t *testing.T) {
 	c := New()
-	if c.Animation() != "random" || c.AnimationMode() != "off" || c.Theme() != "terminal" || c.ThemeBackground() {
-		t.Errorf("defaults: %q %q %q %v", c.Animation(), c.AnimationMode(), c.Theme(), c.ThemeBackground())
+	if c.Animation() != "random" || c.AnimationMode() != "off" || c.Theme() != "terminal" || c.ThemeBackground() || !c.ShowAll() {
+		t.Errorf("defaults: %q %q %q %v %v", c.Animation(), c.AnimationMode(), c.Theme(), c.ThemeBackground(), c.ShowAll())
 	}
 	names := AnimationNames()
 	if len(names) < 2 || names[0] != "random" || !slices.Contains(names, "matrix") {
 		t.Errorf("AnimationNames() = %v", names)
 	}
 
-	// The theme of an older config applies until local.toml has one.
+	// The theme and show_all of an older config apply until local.toml has its own.
 	c.Settings.ThemeValue, c.Settings.ThemeBackgroundValue = "nord", true
-	if c.Theme() != "nord" || !c.ThemeBackground() {
-		t.Error("the config's theme isn't used")
+	c.Settings.ShowAllValue = new(false)
+	if c.Theme() != "nord" || !c.ThemeBackground() || c.ShowAll() {
+		t.Error("the config's theme or show_all isn't used")
 	}
 
 	path := filepath.Join(t.TempDir(), "runr", "local.toml")
@@ -404,7 +405,8 @@ func TestLocal(t *testing.T) {
 		t.Fatalf("missing file: %+v, %v", l, err)
 	}
 	off := false
-	want := Local{Theme: "gruvbox", ThemeBackground: &off, Animation: "matrix", AnimationMode: "screen", Root: "~/code"}
+	on := true
+	want := Local{Theme: "gruvbox", ThemeBackground: &off, Animation: "matrix", AnimationMode: "screen", Root: "~/code", ShowAll: &on}
 	if err := SaveLocal(path, &want); err != nil {
 		t.Fatal(err)
 	}
@@ -412,14 +414,14 @@ func TestLocal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if l.Theme != "gruvbox" || l.ThemeBackground == nil || *l.ThemeBackground || l.Animation != "matrix" || l.AnimationMode != "screen" || l.Root != "~/code" {
+	if l.Theme != "gruvbox" || l.ThemeBackground == nil || *l.ThemeBackground || l.Animation != "matrix" || l.AnimationMode != "screen" || l.Root != "~/code" || l.ShowAll == nil || !*l.ShowAll {
 		t.Errorf("round trip: %+v", l)
 	}
 	c.Local = *l
-	if c.Theme() != "gruvbox" || c.ThemeBackground() || c.Animation() != "matrix" || c.AnimationMode() != "screen" {
+	if c.Theme() != "gruvbox" || c.ThemeBackground() || c.Animation() != "matrix" || c.AnimationMode() != "screen" || !c.ShowAll() {
 		t.Error("local.toml doesn't win over the config")
 	}
-	if cl := c.Clone(); cl.Local.ThemeBackground == c.Local.ThemeBackground || cl.Local.Theme != "gruvbox" {
+	if cl := c.Clone(); cl.Local.ThemeBackground == c.Local.ThemeBackground || cl.Local.ShowAll == c.Local.ShowAll || cl.Local.Theme != "gruvbox" {
 		t.Error("Clone doesn't copy the personal settings")
 	}
 

@@ -192,29 +192,15 @@ func TestIdleSingleView(t *testing.T) {
 	}
 }
 
-func TestIdleToggle(t *testing.T) {
+// The setting is on the launcher's settings page; a doesn't change it.
+func TestIdleNoToggle(t *testing.T) {
 	m, _ := newIdleModel(t, 160, 12)
-	m.selectEntry(m.indexOf("worker"))
-	if got := helpRow(m); !strings.Contains(got, "a  hide others") {
+	if got := helpRow(m); strings.Contains(got, "a  ") {
 		t.Errorf("help = %q", got)
 	}
 	m.Update(key("a"))
-	checkSidebar(t, m, "  ● db  ▁▁▁▁▁▁▁▁", "", " ▌● api ▁▁▁▁▁▁▁▁", " ▌")
-	if got := helpRow(m); !strings.Contains(got, "a  show all") || !strings.Contains(got, "+  start") {
-		t.Errorf("help = %q", got)
-	}
-	m.Update(key("+")) // lists projects again
-	if got := logRows(m); !slices.ContainsFunc(got, func(r string) bool { return strings.HasSuffix(r, " cron") }) {
-		t.Errorf("picker without the projects not started: %v", got)
-	}
-	m.Update(key("esc"))
-	m.Update(key("a"))
-	if len(m.idle) != 3 || m.selectedName() != "api" {
-		t.Errorf("after showing again: idle %v, selected %q", m.idle, m.selectedName())
-	}
-	m.Update(key("+")) // groups only
-	if got := strings.Join(logRows(m), ","); strings.Contains(got, "cron") || !strings.Contains(got, "Groups") {
-		t.Errorf("picker with every project in the sidebar: %v", got)
+	if len(m.idle) != 3 || !m.showAll {
+		t.Errorf("a changed the sidebar: idle %v", m.idle)
 	}
 }
 

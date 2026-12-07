@@ -120,6 +120,10 @@ func (a *appModel) View() tea.View {
 func (a *appModel) show(sess Session, cfg *config.Config, names []string, notice string) tea.Cmd {
 	a.running = newRunningModel(sess, cfg, names, a.launcher.st)
 	a.running.git = a.launcher.git // already has the git state
+	// The viewer's own setting: a session's config from its host has no
+	// personal settings, and the settings page may have changed it since.
+	a.running.showAll = a.launcher.cfg.ShowAll()
+	a.running.refreshIdle()
 	a.running.notice = notice
 	a.running.hasLauncher = true
 	if a.size.Width > 0 {

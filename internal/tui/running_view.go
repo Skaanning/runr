@@ -703,13 +703,6 @@ func (m *runningModel) help() string {
 		{"pgup/pgdn", "scroll"}, {"g/G", "top/bottom"}, {"f", "follow"}, {"w", "save"},
 		{"c", "copy cmd"},
 	}...)
-	if len(m.idle) > 0 || !m.showAll && len(m.entries) < len(m.cfg.Projects) {
-		all := "hide others"
-		if !m.showAll {
-			all = "show all"
-		}
-		keys = append(keys, [2]string{"a", all})
-	}
 	keys = append(keys, [2]string{"q", "quit"})
 	var parts []string
 	var front [][2]string // the keys of the search and the error jumps

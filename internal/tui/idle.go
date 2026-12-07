@@ -93,13 +93,6 @@ func (m *runningModel) startIdle(name string) {
 	}
 }
 
-// toggleAll shows or hides the projects not started.
-func (m *runningModel) toggleAll() {
-	m.showAll = !m.showAll
-	m.refreshIdle()
-	m.layout()
-}
-
 // idleRows returns how many sidebar rows of h go to the projects not
 // started, with their heading: what's left after the session's projects,
 // which are never pushed off screen by them. When one of them is selected,

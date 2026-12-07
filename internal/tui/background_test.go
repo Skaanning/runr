@@ -481,3 +481,21 @@ func initMsgs(cmd tea.Cmd) []tea.Msg {
 	}
 	return msgs
 }
+
+// An attached session's config has no personal settings: the view lists
+// the projects not started as the viewer's settings say.
+func TestAttachedViewShowAll(t *testing.T) {
+	for _, showAll := range []bool{true, false} {
+		cfg := launcherConfig(t)
+		cfg.Local.ShowAll = new(showAll)
+		remote := testConfig()
+		remote.Settings.ShowAllValue = new(!showAll)
+		app := newAppModel(LauncherSetup{
+			Config: cfg,
+			First:  &Attached{Session: newPidRemote(4200), Config: remote, Titles: []string{"backend"}},
+		}, newStyles(terminalTheme))
+		if app.running.showAll != showAll || (len(app.running.idle) > 0) != showAll {
+			t.Errorf("local show_all %v: view showAll %v, idle %v", showAll, app.running.showAll, app.running.idle)
+		}
+	}
+}

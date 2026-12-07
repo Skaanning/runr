@@ -16,8 +16,9 @@ import (
 
 // The settings page (s): the settings that have no other place in the
 // launcher. The intro animation's effect and mode, with a preview on the
-// wordmark, and the root $RUNR_ROOT falls back to, from the personal
-// settings (local.toml); the shutdown timeout, from the shared config.
+// wordmark, whether the running view lists the projects not started, and
+// the root $RUNR_ROOT falls back to, from the personal settings
+// (local.toml); the shutdown timeout, from the shared config.
 
 // settingsPage is the open settings page. Nothing is saved until ctrl+s.
 type settingsPage struct {
@@ -25,6 +26,7 @@ type settingsPage struct {
 	effect   string          // one of config.AnimationNames()
 	mode     string          // one of config.AnimationModes
 	shutdown time.Duration   // the config's shutdown_timeout
+	showAll  bool            // the running view lists the projects not started
 	root     textinput.Model // the saved root, as typed
 	preview  intro           // the effect playing on the page's wordmark
 }
@@ -34,6 +36,7 @@ const (
 	settingsEffect = iota
 	settingsMode
 	settingsShutdown
+	settingsShowAll
 	settingsRoot
 	settingsRows
 )
@@ -105,7 +108,7 @@ func (m *launcherModel) openSettings() tea.Cmd {
 	root.SetStyles(styles)
 	m.settings = &settingsPage{
 		effect: m.cfg.Animation(), mode: m.cfg.AnimationMode(),
-		shutdown: m.cfg.Settings.ShutdownTimeout(), root: root,
+		shutdown: m.cfg.Settings.ShutdownTimeout(), showAll: m.cfg.ShowAll(), root: root,
 	}
 	return m.playPreview()
 }
@@ -175,9 +178,16 @@ func (m *launcherModel) updateSettings(msg tea.Msg) tea.Cmd {
 			i := slices.Index(choices, p.shutdown) + step
 			p.shutdown = choices[max(min(i, len(choices)-1), 0)]
 			return nil
+		case settingsShowAll:
+			p.showAll = !p.showAll
+			return nil
 		}
 		return m.playPreview()
 	case "space":
+		if p.row == settingsShowAll {
+			p.showAll = !p.showAll
+			return nil
+		}
 		return m.playPreview()
 	}
 	return nil
@@ -279,6 +289,10 @@ func (m *launcherModel) saveSettings() tea.Cmd {
 	}
 	local := m.cfg.Local
 	local.Animation, local.AnimationMode, local.Root = p.effect, p.mode, root
+	local.ShowAll = nil // the config's, or the default, stays out of the file
+	if p.showAll != m.cfg.Settings.ShowAll() {
+		local.ShowAll = new(p.showAll)
+	}
 	if local.Animation == config.AnimationRandom {
 		local.Animation = "" // the defaults stay out of the file
 	}
@@ -355,6 +369,7 @@ func (m *launcherModel) settingsView(width int) []string {
 	}
 	rows = append(rows, "",
 		value(settingsShutdown, "shutdown", formatTimeout(p.shutdown), "before a stopping project is killed · in the shared config"),
+		value(settingsShowAll, "sidebar", showAllValue[p.showAll], showAllAbout[p.showAll]),
 		"",
 	)
 	p.root.SetWidth(max(width-2-labelWidth-1, 10))
@@ -426,6 +441,15 @@ func (m *launcherModel) rootInfo() []string {
 	return []string{where(root), st.faint.Render("your own, in local.toml; " + env + " in the environment wins over it")}
 }
 
+// showAllValue names the values of the sidebar row.
+var showAllValue = map[bool]string{true: "all projects", false: "session only"}
+
+// showAllAbout describes the values of the sidebar row.
+var showAllAbout = map[bool]string{
+	true:  "the running view also lists the projects not running, to start them there",
+	false: "the running view lists only the session's projects",
+}
+
 // settingsHints are the help line's keys while the settings page is open.
 func (m *launcherModel) settingsHints() [][2]string {
 	switch m.settings.row {
@@ -433,7 +457,7 @@ func (m *launcherModel) settingsHints() [][2]string {
 		return [][2]string{{"↑↓", "move"}, {"←→", "change"}, {"enter", "list"}, {"space", "preview"}, {"ctrl+s", "save"}, {"esc", "cancel"}}
 	case settingsRoot:
 		return [][2]string{{"type", "a directory"}, {"↑↓", "move"}, {"enter", "save"}, {"esc", "cancel"}}
-	case settingsShutdown:
+	case settingsShutdown, settingsShowAll:
 		return [][2]string{{"↑↓", "move"}, {"←→", "change"}, {"enter", "save"}, {"esc", "cancel"}}
 	}
 	return [][2]string{{"↑↓", "move"}, {"←→", "change"}, {"enter", "save"}, {"space", "preview"}, {"esc", "cancel"}}

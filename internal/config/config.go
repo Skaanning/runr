@@ -103,8 +103,8 @@ func (s Settings) ScrollbackLines() int {
 	return s.ScrollbackLinesValue
 }
 
-// ShowAll reports whether the running view's sidebar also lists the
-// registered projects that haven't been started (default true).
+// ShowAll is show_all as set in the config, from before it moved to
+// local.toml (default true); use Config.ShowAll.
 func (s Settings) ShowAll() bool {
 	return s.ShowAllValue == nil || *s.ShowAllValue
 }
@@ -496,6 +496,9 @@ func (c *Config) Clone() *Config {
 	out := &Config{Settings: c.Settings, Local: c.Local}
 	if b := c.Local.ThemeBackground; b != nil {
 		out.Local.ThemeBackground = new(*b)
+	}
+	if b := c.Local.ShowAll; b != nil {
+		out.Local.ShowAll = new(*b)
 	}
 	if c.Projects != nil {
 		out.Projects = make(map[string]*Project, len(c.Projects))

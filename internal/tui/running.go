@@ -160,7 +160,7 @@ func newRunningModel(sess Session, cfg *config.Config, names []string, st *style
 	m := &runningModel{sess: sess, cfg: cfg, st: st, titles: names, byName: map[string]*sidebarEntry{}, pending: map[string]string{}, now: time.Now}
 	m.ports = newPortTracker(sess.Pids)
 	m.gitOps = newGitActions(runningGit{m}, st, cfg)
-	m.showAll = cfg.Settings.ShowAll()
+	m.showAll = cfg.ShowAll()
 	for _, info := range sess.Processes() {
 		m.entry(info.Name).info = info
 	}
@@ -671,11 +671,6 @@ func (m *runningModel) handleKey(msg tea.KeyPressMsg) tea.Cmd {
 			m.layout()
 		} else if name := m.selectedName(); name != "" {
 			m.showSingle(name)
-		}
-	case "a":
-		m.toggleAll()
-		if m.showAll {
-			return m.git.refresh(m.gitDirs())
 		}
 	case "enter":
 		if name := m.selectedIdle(); name != "" {
