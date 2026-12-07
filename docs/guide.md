@@ -343,8 +343,10 @@ come back to it from a session. `animation_mode` says what it animates: `logo` (
 mark, while the rest of the launcher works as usual), `screen` (the whole launcher; any key
 skips it) or `off`, the default. `animation` picks the effect: one of the 38 of
 [tarang](https://github.com/vyrx-dev/tarang) (`matrix`, `decrypt`, `rain`, `burn`,
-`fireworks`, …) or `random` for a different one each time. Once it is done the launcher is
-drawn in its theme again. `a` plays it again. The `logo` mode needs the `runr` mark, so it
+`fireworks`, …) or `random` for a different one each time. The effects are drawn in the
+theme's colors: the text settles in the `runr` mark's gradient (the accent to magenta), and
+rain, beams, flames and sparks take the theme's blue, text color, yellow and red. Once it is
+done the launcher is drawn as usual again. `a` plays it again. The `logo` mode needs the `runr` mark, so it
 plays only on terminals of 20 rows or more.
 
 ### Settings

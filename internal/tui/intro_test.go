@@ -9,6 +9,7 @@ import (
 	"github.com/charmbracelet/colorprofile"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/vyrx-dev/tarang"
+	"github.com/vyrx-dev/tarang/effects"
 
 	"github.com/Skaanning/runr/internal/config"
 )
@@ -159,10 +160,11 @@ func TestIntroWaitsForSize(t *testing.T) {
 }
 
 func TestIntroEffect(t *testing.T) {
-	if introEffect("random") == nil || introEffect("matrix") == nil {
+	ip := newStyles(terminalTheme).introPalette()
+	if introEffect("random", ip) == nil || introEffect("matrix", ip) == nil {
 		t.Error("random or matrix has no effect")
 	}
-	if introEffect("sparkle") != nil {
+	if introEffect("sparkle", ip) != nil {
 		t.Error("an unknown effect played")
 	}
 	for p, want := range map[colorprofile.Profile]tarang.ColorProfile{
@@ -175,5 +177,47 @@ func TestIntroEffect(t *testing.T) {
 		if got := tarangProfile(p); got != want {
 			t.Errorf("tarangProfile(%v) = %v, want %v", p, got, want)
 		}
+	}
+}
+
+func TestIntroThemeColors(t *testing.T) {
+	for _, name := range effects.Names() {
+		if _, ok := themedEffect(name, introPalette{}); !ok {
+			t.Errorf("effect %q isn't in the theme's colors", name)
+		}
+	}
+
+	// The text settles in the wordmark's colors, the rest is the theme's.
+	st := newStyles(catppuccin)
+	ip := st.introPalette()
+	for i, c := range ip.final.Stops {
+		if want := tarangColor(st.wordmark[i].GetForeground()); c != want {
+			t.Errorf("final stop %d = %v, want %v", i, c, want)
+		}
+	}
+	if ip.green != tarangColor(catppuccin.dark.ansi[ansiGreen]) || ip.bright != tarangColor(catppuccin.dark.fg) || ip.dim != tarangColor(catppuccin.dark.dim) {
+		t.Errorf("palette = %+v", ip)
+	}
+	p := tarang.New(wordmarkText, introEffect("decrypt", ip))
+	for range 2000 {
+		if p.Advance(100 * time.Millisecond); p.Done() {
+			break
+		}
+	}
+	stops := map[tarang.Color]bool{}
+	for _, c := range ip.final.Stops {
+		stops[c] = true
+	}
+	if c := p.Frame().At(0, 0).Style.FG; !stops[c] {
+		t.Errorf("decrypt's top-left letter settled in %v, not a wordmark color", c)
+	}
+
+	// The terminal theme leaves fg to the terminal: bright is bright white
+	// on dark terminals.
+	if got := newStyles(terminalTheme).introPalette().bright; got != tarangColor(terminalANSI[ansiBrightWhite]) {
+		t.Errorf("bright on a dark terminal = %v", got)
+	}
+	if c := tarangColor(nil); c.Set {
+		t.Errorf("tarangColor(nil) = %v", c)
 	}
 }

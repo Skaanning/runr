@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"math/rand/v2"
 	"strings"
 	"time"
 
@@ -9,7 +8,6 @@ import (
 	"github.com/charmbracelet/colorprofile"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/vyrx-dev/tarang"
-	"github.com/vyrx-dev/tarang/effects"
 
 	"github.com/Skaanning/runr/internal/config"
 )
@@ -42,11 +40,10 @@ func (in *intro) playing(mode string) bool {
 	return in.player != nil && in.mode == mode
 }
 
-// start plays the named effect (or a random one) over text on a width by
-// height grid (non-positive: the text's own size), from now.
-func (in *intro) start(mode, effect, text string, width, height int, now time.Time) tea.Cmd {
+// start plays fx over text on a width by height grid (non-positive: the
+// text's own size), from now.
+func (in *intro) start(mode string, fx tarang.Effect, text string, width, height int, now time.Time) tea.Cmd {
 	in.stop()
-	fx := introEffect(effect)
 	if fx == nil {
 		return nil
 	}
@@ -93,17 +90,6 @@ func (in *intro) lines(profile colorprofile.Profile) []string {
 	return strings.Split(in.player.Frame().String(tarangProfile(profile)), "\n")
 }
 
-// introEffect returns the named effect, a random one for "random", or nil
-// for an unknown name.
-func introEffect(name string) tarang.Effect {
-	if name == config.AnimationRandom {
-		names := effects.Names()
-		name = names[rand.IntN(len(names))]
-	}
-	fx, _ := effects.ByName(name)
-	return fx
-}
-
 // tarangProfile maps the terminal's color profile to tarang's.
 func tarangProfile(p colorprofile.Profile) tarang.ColorProfile {
 	switch {
@@ -133,11 +119,13 @@ func (m *launcherModel) playIntro() tea.Cmd {
 	switch s.AnimationMode() {
 	case config.AnimationLogo:
 		if m.showWordmark() {
-			return m.intro.start(config.AnimationLogo, s.Animation(), wordmarkText, 0, 0, m.now())
+			fx := introEffect(s.Animation(), m.st.introPalette())
+			return m.intro.start(config.AnimationLogo, fx, wordmarkText, 0, 0, m.now())
 		}
 	case config.AnimationScreen:
 		if m.width >= minWidth && m.height >= minHeight {
-			return m.intro.start(config.AnimationScreen, s.Animation(), ansi.Strip(m.renderLauncher()), m.width, m.height, m.now())
+			fx := introEffect(s.Animation(), m.st.introPalette())
+			return m.intro.start(config.AnimationScreen, fx, ansi.Strip(m.renderLauncher()), m.width, m.height, m.now())
 		}
 	}
 	return nil
