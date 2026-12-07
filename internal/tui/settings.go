@@ -97,7 +97,7 @@ func (m *launcherModel) closeSettings() {
 
 // playPreview plays the page's effect on its wordmark from the start.
 func (m *launcherModel) playPreview() tea.Cmd {
-	fx := introEffect(m.settings.effect, m.st.introPalette())
+	fx := introEffect(m.settings.effect, m.st.introPalette(), 0)
 	return m.settings.preview.start(config.AnimationLogo, fx, wordmarkText, 0, 0, m.now())
 }
 

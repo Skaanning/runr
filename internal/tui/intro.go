@@ -18,6 +18,12 @@ import (
 // introEvery is how often a playing intro is advanced and redrawn.
 const introEvery = time.Second / 30
 
+// screenIntroDuration is how long the intro over the whole launcher takes.
+// Many effects reveal a number of characters per frame, so at their own
+// timing a full screen takes up to minutes (swarm: 100 s at 180x50); the
+// wordmark keeps their own timing.
+const screenIntroDuration = 3 * time.Second
+
 // introTickMsg advances the intro it belongs to; at is when it fired. Ticks
 // of an older generation are ignored, so a replay never runs two loops.
 type introTickMsg struct {
@@ -119,12 +125,12 @@ func (m *launcherModel) playIntro() tea.Cmd {
 	switch s.AnimationMode() {
 	case config.AnimationLogo:
 		if m.showWordmark() {
-			fx := introEffect(s.Animation(), m.st.introPalette())
+			fx := introEffect(s.Animation(), m.st.introPalette(), 0)
 			return m.intro.start(config.AnimationLogo, fx, wordmarkText, 0, 0, m.now())
 		}
 	case config.AnimationScreen:
 		if m.width >= minWidth && m.height >= minHeight {
-			fx := introEffect(s.Animation(), m.st.introPalette())
+			fx := introEffect(s.Animation(), m.st.introPalette(), screenIntroDuration)
 			return m.intro.start(config.AnimationScreen, fx, ansi.Strip(m.renderLauncher()), m.width, m.height, m.now())
 		}
 	}

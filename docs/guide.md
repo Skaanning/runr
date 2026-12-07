@@ -340,8 +340,8 @@ as is.
 
 The launcher can play a short intro animation when it opens: when runr starts, and when you
 come back to it from a session. `animation_mode` says what it animates: `logo` (the `runr`
-mark, while the rest of the launcher works as usual), `screen` (the whole launcher; any key
-skips it) or `off`, the default. `animation` picks the effect: one of the 38 of
+mark, while the rest of the launcher works as usual), `screen` (the whole launcher, in
+3 seconds; any key skips it) or `off`, the default. `animation` picks the effect: one of the 38 of
 [tarang](https://github.com/vyrx-dev/tarang) (`matrix`, `decrypt`, `rain`, `burn`,
 `fireworks`, …) or `random` for a different one each time. The effects are drawn in the
 theme's colors: the text settles in the `runr` mark's gradient (the accent to magenta), and

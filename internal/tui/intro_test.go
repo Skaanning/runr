@@ -161,10 +161,10 @@ func TestIntroWaitsForSize(t *testing.T) {
 
 func TestIntroEffect(t *testing.T) {
 	ip := newStyles(terminalTheme).introPalette()
-	if introEffect("random", ip) == nil || introEffect("matrix", ip) == nil {
+	if introEffect("random", ip, 0) == nil || introEffect("matrix", ip, 0) == nil {
 		t.Error("random or matrix has no effect")
 	}
-	if introEffect("sparkle", ip) != nil {
+	if introEffect("sparkle", ip, 0) != nil {
 		t.Error("an unknown effect played")
 	}
 	for p, want := range map[colorprofile.Profile]tarang.ColorProfile{
@@ -182,7 +182,7 @@ func TestIntroEffect(t *testing.T) {
 
 func TestIntroThemeColors(t *testing.T) {
 	for _, name := range effects.Names() {
-		if _, ok := themedEffect(name, introPalette{}); !ok {
+		if _, ok := themedEffect(name, introPalette{}, 0); !ok {
 			t.Errorf("effect %q isn't in the theme's colors", name)
 		}
 	}
@@ -198,7 +198,7 @@ func TestIntroThemeColors(t *testing.T) {
 	if ip.green != tarangColor(catppuccin.dark.ansi[ansiGreen]) || ip.bright != tarangColor(catppuccin.dark.fg) || ip.dim != tarangColor(catppuccin.dark.dim) {
 		t.Errorf("palette = %+v", ip)
 	}
-	p := tarang.New(wordmarkText, introEffect("decrypt", ip))
+	p := tarang.New(wordmarkText, introEffect("decrypt", ip, 0))
 	for range 2000 {
 		if p.Advance(100 * time.Millisecond); p.Done() {
 			break
@@ -219,5 +219,20 @@ func TestIntroThemeColors(t *testing.T) {
 	}
 	if c := tarangColor(nil); c.Set {
 		t.Errorf("tarangColor(nil) = %v", c)
+	}
+}
+
+func TestIntroScreenDuration(t *testing.T) {
+	// Every effect takes about screenIntroDuration over a big screen.
+	m := introLauncher(t, config.AnimationScreen, "decrypt", 180, 50)
+	text := ansi.Strip(m.renderLauncher())
+	for _, name := range effects.Names() {
+		p := tarang.New(text, introEffect(name, m.st.introPalette(), screenIntroDuration), tarang.WithSize(180, 50))
+		for !p.Done() && p.Elapsed() < 2*screenIntroDuration {
+			p.Advance(introEvery)
+		}
+		if el := p.Elapsed(); !p.Done() || el < screenIntroDuration/2 || el > screenIntroDuration+time.Second/2 {
+			t.Errorf("%s took %v (done %v), want about %v", name, el, p.Done(), screenIntroDuration)
+		}
 	}
 }

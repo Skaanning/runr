@@ -3,6 +3,7 @@ package tui
 import (
 	"image/color"
 	"math/rand/v2"
+	"time"
 
 	"github.com/vyrx-dev/tarang"
 	fx "github.com/vyrx-dev/tarang/effects"
@@ -68,97 +69,99 @@ func tarangColor(c color.Color) tarang.Color {
 }
 
 // introEffect returns the named effect (a random one for "random") in the
-// palette's colors, or nil for an unknown name.
-func introEffect(name string, ip introPalette) tarang.Effect {
+// palette's colors, taking d (0: its own timing), or nil for an unknown
+// name.
+func introEffect(name string, ip introPalette, d time.Duration) tarang.Effect {
 	if name == config.AnimationRandom {
 		names := fx.Names()
 		name = names[rand.IntN(len(names))]
 	}
-	e, _ := themedEffect(name, ip)
+	e, _ := themedEffect(name, ip, d)
 	return e
 }
 
-// themedEffect builds the named effect in the palette's colors; ok is false
-// for an effect it doesn't know, which then gets tarang's own colors.
-func themedEffect(name string, ip introPalette) (e tarang.Effect, ok bool) {
+// themedEffect builds the named effect in the palette's colors, scaled to
+// take d (0: its own timing); ok is false for an effect it doesn't know,
+// which then gets tarang's own colors and timing.
+func themedEffect(name string, ip introPalette, d time.Duration) (e tarang.Effect, ok bool) {
 	g := ip.final
 	switch name {
 	case "beams":
-		return fx.Beams(fx.WithBeamsGradient(g), fx.WithBeamsColor(ip.bright)), true
+		return fx.Beams(fx.WithBeamsGradient(g), fx.WithBeamsColor(ip.bright), fx.WithBeamsDuration(d)), true
 	case "binarypath":
-		return fx.BinaryPath(fx.WithBinaryPathGradient(g), fx.WithBinaryPathBitColor(ip.accent)), true
+		return fx.BinaryPath(fx.WithBinaryPathGradient(g), fx.WithBinaryPathBitColor(ip.accent), fx.WithBinaryPathDuration(d)), true
 	case "blackhole":
-		return fx.Blackhole(fx.WithBlackholeGradient(g), fx.WithBlackholeStarColor(ip.bright)), true
+		return fx.Blackhole(fx.WithBlackholeGradient(g), fx.WithBlackholeStarColor(ip.bright), fx.WithBlackholeDuration(d)), true
 	case "bouncyballs":
-		return fx.BouncyBalls(fx.WithBouncyBallsGradient(g)), true
+		return fx.BouncyBalls(fx.WithBouncyBallsGradient(g), fx.WithBouncyBallsDuration(d)), true
 	case "bubbles":
-		return fx.Bubbles(fx.WithBubblesGradient(g)), true
+		return fx.Bubbles(fx.WithBubblesGradient(g), fx.WithBubblesDuration(d)), true
 	case "burn":
-		return fx.Burn(fx.WithBurnGradient(g), fx.WithBurnFlameGradient(tarang.NewGradient(ip.yellow, ip.red))), true
+		return fx.Burn(fx.WithBurnGradient(g), fx.WithBurnFlameGradient(tarang.NewGradient(ip.yellow, ip.red)), fx.WithBurnDuration(d)), true
 	case "colorshift":
-		return fx.ColorShift(fx.WithColorShiftGradient(g)), true
+		return fx.ColorShift(fx.WithColorShiftGradient(g), fx.WithColorShiftDuration(d)), true
 	case "crumble":
-		return fx.Crumble(fx.WithCrumbleGradient(g)), true
+		return fx.Crumble(fx.WithCrumbleGradient(g), fx.WithCrumbleDuration(d)), true
 	case "decrypt":
-		return fx.Decrypt(fx.WithDecryptGradient(g)), true
+		return fx.Decrypt(fx.WithDecryptGradient(g), fx.WithDecryptDuration(d)), true
 	case "errorcorrect":
-		return fx.ErrorCorrect(fx.WithErrorCorrectGradient(g), fx.WithErrorCorrectErrorColor(ip.red), fx.WithErrorCorrectFixedColor(ip.green)), true
+		return fx.ErrorCorrect(fx.WithErrorCorrectGradient(g), fx.WithErrorCorrectErrorColor(ip.red), fx.WithErrorCorrectFixedColor(ip.green), fx.WithErrorCorrectDuration(d)), true
 	case "expand":
-		return fx.Expand(fx.WithExpandGradient(g)), true
+		return fx.Expand(fx.WithExpandGradient(g), fx.WithExpandDuration(d)), true
 	case "fireworks":
-		return fx.Fireworks(fx.WithFireworksGradient(g)), true
+		return fx.Fireworks(fx.WithFireworksGradient(g), fx.WithFireworksDuration(d)), true
 	case "highlight":
-		return fx.Highlight(fx.WithHighlightGradient(g), fx.WithHighlightColor(ip.bright)), true
+		return fx.Highlight(fx.WithHighlightGradient(g), fx.WithHighlightColor(ip.bright), fx.WithHighlightDuration(d)), true
 	case "laseretch":
-		return fx.LaserEtch(fx.WithLaserEtchGradient(g), fx.WithLaserEtchBeamColor(ip.yellow)), true
+		return fx.LaserEtch(fx.WithLaserEtchGradient(g), fx.WithLaserEtchBeamColor(ip.yellow), fx.WithLaserEtchDuration(d)), true
 	case "matrix":
-		return fx.Matrix(fx.WithMatrixGradient(g), fx.WithMatrixRainColor(ip.green), fx.WithMatrixHeadColor(ip.bright)), true
+		return fx.Matrix(fx.WithMatrixGradient(g), fx.WithMatrixRainColor(ip.green), fx.WithMatrixHeadColor(ip.bright), fx.WithMatrixDuration(d)), true
 	case "middleout":
-		return fx.MiddleOut(fx.WithMiddleOutGradient(g)), true
+		return fx.MiddleOut(fx.WithMiddleOutGradient(g), fx.WithMiddleOutDuration(d)), true
 	case "orbitingvolley":
-		return fx.OrbitingVolley(fx.WithOrbitingVolleyGradient(g), fx.WithOrbitingVolleyLauncherColor(ip.accent)), true
+		return fx.OrbitingVolley(fx.WithOrbitingVolleyGradient(g), fx.WithOrbitingVolleyLauncherColor(ip.accent), fx.WithOrbitingVolleyDuration(d)), true
 	case "overflow":
-		return fx.Overflow(fx.WithOverflowGradient(g)), true
+		return fx.Overflow(fx.WithOverflowGradient(g), fx.WithOverflowDuration(d)), true
 	case "pour":
-		return fx.Pour(fx.WithPourGradient(g)), true
+		return fx.Pour(fx.WithPourGradient(g), fx.WithPourDuration(d)), true
 	case "print":
-		return fx.Print(fx.WithPrintGradient(g)), true
+		return fx.Print(fx.WithPrintGradient(g), fx.WithPrintDuration(d)), true
 	case "rain":
-		return fx.Rain(fx.WithRainGradient(g), fx.WithRainDropColor(ip.blue)), true
+		return fx.Rain(fx.WithRainGradient(g), fx.WithRainDropColor(ip.blue), fx.WithRainDuration(d)), true
 	case "randomsequence":
-		return fx.RandomSequence(fx.WithRandomSequenceGradient(g), fx.WithRandomSequenceHighlight(ip.bright)), true
+		return fx.RandomSequence(fx.WithRandomSequenceGradient(g), fx.WithRandomSequenceHighlight(ip.bright), fx.WithRandomSequenceDuration(d)), true
 	case "rings":
-		return fx.Rings(fx.WithRingsGradient(g)), true
+		return fx.Rings(fx.WithRingsGradient(g), fx.WithRingsDuration(d)), true
 	case "scattered":
-		return fx.Scattered(fx.WithScatteredGradient(g)), true
+		return fx.Scattered(fx.WithScatteredGradient(g), fx.WithScatteredDuration(d)), true
 	case "slice":
-		return fx.Slice(fx.WithSliceGradient(g)), true
+		return fx.Slice(fx.WithSliceGradient(g), fx.WithSliceDuration(d)), true
 	case "slide":
-		return fx.Slide(fx.WithSlideGradient(g)), true
+		return fx.Slide(fx.WithSlideGradient(g), fx.WithSlideDuration(d)), true
 	case "smoke":
-		return fx.Smoke(fx.WithSmokeGradient(g), fx.WithSmokeColor(ip.dim)), true
+		return fx.Smoke(fx.WithSmokeGradient(g), fx.WithSmokeColor(ip.dim), fx.WithSmokeDuration(d)), true
 	case "spotlights":
-		return fx.Spotlights(fx.WithSpotlightsGradient(g)), true
+		return fx.Spotlights(fx.WithSpotlightsGradient(g), fx.WithSpotlightsDuration(d)), true
 	case "spray":
-		return fx.Spray(fx.WithSprayGradient(g)), true
+		return fx.Spray(fx.WithSprayGradient(g), fx.WithSprayDuration(d)), true
 	case "swarm":
-		return fx.Swarm(fx.WithSwarmGradient(g), fx.WithSwarmColor(ip.magenta)), true
+		return fx.Swarm(fx.WithSwarmGradient(g), fx.WithSwarmColor(ip.magenta), fx.WithSwarmDuration(d)), true
 	case "sweep":
-		return fx.Sweep(fx.WithSweepGradient(g)), true
+		return fx.Sweep(fx.WithSweepGradient(g), fx.WithSweepDuration(d)), true
 	case "synthgrid":
-		return fx.SynthGrid(fx.WithSynthGridGradient(g), fx.WithSynthGridGridColor(ip.magenta)), true
+		return fx.SynthGrid(fx.WithSynthGridGradient(g), fx.WithSynthGridGridColor(ip.magenta), fx.WithSynthGridDuration(d)), true
 	case "thunderstorm":
-		return fx.Thunderstorm(fx.WithThunderstormGradient(g), fx.WithThunderstormBoltColor(ip.yellow), fx.WithThunderstormRainColor(ip.blue)), true
+		return fx.Thunderstorm(fx.WithThunderstormGradient(g), fx.WithThunderstormBoltColor(ip.yellow), fx.WithThunderstormRainColor(ip.blue), fx.WithThunderstormDuration(d)), true
 	case "typewriter":
-		return fx.Typewriter(fx.WithTypewriterGradient(g)), true
+		return fx.Typewriter(fx.WithTypewriterGradient(g), fx.WithTypewriterDuration(d)), true
 	case "unstable":
-		return fx.Unstable(fx.WithUnstableGradient(g), fx.WithUnstableColor(ip.red)), true
+		return fx.Unstable(fx.WithUnstableGradient(g), fx.WithUnstableColor(ip.red), fx.WithUnstableDuration(d)), true
 	case "vhstape":
-		return fx.VHSTape(fx.WithVHSTapeGradient(g), fx.WithVHSTapeGlitchColor(ip.red)), true
+		return fx.VHSTape(fx.WithVHSTapeGradient(g), fx.WithVHSTapeGlitchColor(ip.red), fx.WithVHSTapeDuration(d)), true
 	case "waves":
-		return fx.Waves(fx.WithWavesGradient(g), fx.WithWavesWaveGradient(g)), true
+		return fx.Waves(fx.WithWavesGradient(g), fx.WithWavesWaveGradient(g), fx.WithWavesDuration(d)), true
 	case "wipe":
-		return fx.Wipe(fx.WithWipeGradient(g)), true
+		return fx.Wipe(fx.WithWipeGradient(g), fx.WithWipeDuration(d)), true
 	}
 	e, _ = fx.ByName(name)
 	return e, false
