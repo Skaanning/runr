@@ -5,28 +5,32 @@ import (
 	"runtime"
 	"slices"
 	"strconv"
+	"strings"
 
+	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/Skaanning/runr/internal/config"
 )
 
-// The settings page (s): the intro animation's effect and mode, with a
-// preview on the wordmark, and where $RUNR_ROOT points (read-only: it is an
-// environment variable).
+// The settings page (s): the personal settings in local.toml that have no
+// other place in the launcher. The intro animation's effect and mode, with a
+// preview on the wordmark, and the root $RUNR_ROOT falls back to.
 
 // settingsPage is the open settings page. Nothing is saved until ctrl+s.
 type settingsPage struct {
-	row     int    // the row under the cursor: settingsEffect or settingsMode
-	effect  string // one of config.AnimationNames()
-	mode    string // one of config.AnimationModes
-	preview intro  // the effect playing on the page's wordmark
+	row     int             // the row under the cursor: settingsEffect, …
+	effect  string          // one of config.AnimationNames()
+	mode    string          // one of config.AnimationModes
+	root    textinput.Model // the saved root, as typed
+	preview intro           // the effect playing on the page's wordmark
 }
 
 // The rows of the settings page that can be changed.
 const (
 	settingsEffect = iota
 	settingsMode
+	settingsRoot
 	settingsRows
 )
 
@@ -84,8 +88,18 @@ var modeAbout = map[string]string{
 // the effect on its preview.
 func (m *launcherModel) openSettings() tea.Cmd {
 	m.intro.stop()
-	s := m.cfg.Settings
-	m.settings = &settingsPage{effect: s.Animation(), mode: s.AnimationMode()}
+	root := textinput.New()
+	root.Prompt = ""
+	root.Placeholder = "not saved, e.g. ~/code"
+	root.SetValue(m.cfg.Local.Root)
+	styles := textinput.DefaultStyles(m.st.dark)
+	styles.Cursor.Blink = false
+	styles.Cursor.Color = m.st.pal.accent
+	for _, s := range []*textinput.StyleState{&styles.Focused, &styles.Blurred} {
+		s.Text, s.Placeholder, s.Prompt = m.st.plain, m.st.faint, m.st.plain
+	}
+	root.SetStyles(styles)
+	m.settings = &settingsPage{effect: m.cfg.Animation(), mode: m.cfg.AnimationMode(), root: root}
 	return m.playPreview()
 }
 
@@ -102,21 +116,43 @@ func (m *launcherModel) playPreview() tea.Cmd {
 }
 
 func (m *launcherModel) updateSettings(msg tea.Msg) tea.Cmd {
+	p := m.settings
 	k, ok := msg.(tea.KeyPressMsg)
 	if !ok {
+		if _, paste := msg.(tea.PasteMsg); paste && p.row == settingsRoot {
+			var cmd tea.Cmd
+			p.root, cmd = p.root.Update(msg)
+			return cmd
+		}
 		return nil
 	}
 	m.notice = ""
-	p := m.settings
 	switch k.String() {
 	case "ctrl+c":
 		return tea.Quit
-	case "esc", "q":
+	case "esc":
 		m.closeSettings()
+		return nil
 	case "up", "shift+tab":
-		p.row = (p.row + settingsRows - 1) % settingsRows
+		return m.settingsRow((p.row + settingsRows - 1) % settingsRows)
 	case "down", "tab":
-		p.row = (p.row + 1) % settingsRows
+		return m.settingsRow((p.row + 1) % settingsRows)
+	case "ctrl+s":
+		return m.saveSettings()
+	case "enter":
+		if p.row == settingsEffect {
+			return m.openEffects()
+		}
+		return m.saveSettings()
+	}
+	if p.row == settingsRoot { // typing
+		var cmd tea.Cmd
+		p.root, cmd = p.root.Update(msg)
+		return cmd
+	}
+	switch k.String() {
+	case "q":
+		m.closeSettings()
 	case "left", "right":
 		step := 1
 		if k.String() == "left" {
@@ -130,14 +166,20 @@ func (m *launcherModel) updateSettings(msg tea.Msg) tea.Cmd {
 		return m.playPreview()
 	case "space":
 		return m.playPreview()
-	case "enter":
-		if p.row == settingsEffect {
-			return m.openEffects()
-		}
-		return m.saveSettings()
-	case "ctrl+s":
-		return m.saveSettings()
 	}
+	return nil
+}
+
+// settingsRow moves the cursor to a row; the root's field has the keys
+// while it is there.
+func (m *launcherModel) settingsRow(row int) tea.Cmd {
+	p := m.settings
+	p.row = row
+	if row == settingsRoot {
+		p.root.CursorEnd()
+		return p.root.Focus()
+	}
+	p.root.Blur()
 	return nil
 }
 
@@ -155,7 +197,7 @@ func (m *launcherModel) openEffects() tea.Cmd {
 	items := make([]pickerItem, len(names))
 	for i, name := range names {
 		items[i] = pickerItem{name: name, label: name, info: effectAbout[name]}
-		if name == m.cfg.Settings.Animation() {
+		if name == m.cfg.Animation() {
 			items[i].pill = "current"
 		}
 	}
@@ -172,29 +214,41 @@ func (m *launcherModel) openEffects() tea.Cmd {
 	return cmd
 }
 
-// saveSettings saves the page's values, closes it and plays the intro as
-// it now is.
+// saveSettings saves the page's values to local.toml, closes it and plays
+// the intro as it now is.
 func (m *launcherModel) saveSettings() tea.Cmd {
 	p := m.settings
-	effect, mode := p.effect, p.mode
-	if effect == config.AnimationRandom {
-		effect = "" // the defaults stay out of the file
+	root := strings.TrimSpace(p.root.Value())
+	if root != "" {
+		if _, err := config.CheckRoot(root); err != nil {
+			m.notice = "RUNR_ROOT: " + root + " " + err.Error()
+			return m.settingsRow(settingsRoot)
+		}
 	}
-	if mode == config.AnimationOff {
-		mode = ""
+	local := m.cfg.Local
+	local.Animation, local.AnimationMode, local.Root = p.effect, p.mode, root
+	if local.Animation == config.AnimationRandom {
+		local.Animation = "" // the defaults stay out of the file
 	}
-	c := *m.cfg // save only reads it
-	c.Settings.AnimationValue, c.Settings.AnimationModeValue = effect, mode
-	if m.save != nil {
-		if err := m.save(&c); err != nil {
+	if local.AnimationMode == config.AnimationOff {
+		local.AnimationMode = ""
+	}
+	if m.saveLocal != nil {
+		if err := m.saveLocal(&local); err != nil {
 			m.notice = "can't save the settings: " + oneLine(err.Error())
 			return nil
 		}
 	}
-	m.cfg.Settings.AnimationValue, m.cfg.Settings.AnimationModeValue = effect, mode
+	rootChanged := local.Root != m.cfg.Local.Root
+	m.cfg.Local = local
 	m.closeSettings()
+	if rootChanged {
+		config.SetSavedRoot(local.Root)
+		m.reload() // directories under $RUNR_ROOT moved
+		m.gitStale = true
+	}
 	if p.mode == config.AnimationOff {
-		m.notice = "animation off"
+		m.notice = "settings saved · animation off"
 		return nil
 	}
 	m.notice = "animation: " + p.effect + " on the " + map[string]string{config.AnimationLogo: "runr mark", config.AnimationScreen: "whole screen"}[p.mode] + " · a plays it again"
@@ -210,17 +264,23 @@ func (m *launcherModel) settingsView(width int) []string {
 		valueWidth = max(valueWidth, len(v)+4)
 	}
 	label := func(s string) string { return st.faint.Render(pad(s, labelWidth)) }
-	value := func(row int, v, about string) string {
-		marker, val := "  ", pad("‹ "+v+" ›", valueWidth)
+	marker := func(row int) string {
 		if p.row == row {
-			marker, val = st.accent.Render("▸ "), st.bold.Render(val)
+			return st.accent.Render("▸ ")
 		}
-		return marker + label(rowName(row)) + val + "  " + st.faint.Render(about)
+		return "  "
+	}
+	value := func(row int, name, v, about string) string {
+		val := pad("‹ "+v+" ›", valueWidth)
+		if p.row == row {
+			val = st.bold.Render(val)
+		}
+		return marker(row) + label(name) + val + "  " + st.faint.Render(about)
 	}
 	rows := []string{
 		"",
-		value(settingsEffect, p.effect, effectAbout[p.effect]),
-		value(settingsMode, p.mode, modeAbout[p.mode]),
+		value(settingsEffect, "animation", p.effect, effectAbout[p.effect]),
+		value(settingsMode, "mode", p.mode, modeAbout[p.mode]),
 		"",
 	}
 	var frame []string
@@ -242,19 +302,25 @@ func (m *launcherModel) settingsView(width int) []string {
 		rows = append(rows, "  "+label(head)+mark)
 	}
 	rows = append(rows, "")
-	return append(rows, m.rootRows(label)...)
-}
-
-func rowName(row int) string {
-	if row == settingsEffect {
-		return "animation"
+	p.root.SetWidth(max(width-2-labelWidth-1, 10))
+	rows = append(rows, marker(settingsRoot)+label("RUNR_ROOT")+p.root.View())
+	for _, r := range m.rootInfo() {
+		rows = append(rows, "  "+label("")+r)
 	}
-	return "mode"
+	rows = append(rows, "")
+	if path, err := config.Path(); err == nil {
+		rows = append(rows, "  "+label("config")+config.DisplayPath(path)+st.faint.Render("  (can be shared)"))
+	}
+	if path, err := config.LocalPath(); err == nil {
+		rows = append(rows, "  "+label("personal")+config.DisplayPath(path)+st.faint.Render("  (these settings and the theme)"))
+	}
+	return rows
 }
 
-// rootRows describe $RUNR_ROOT: where it points and whether that exists, or
-// how to set it, and how many projects use it.
-func (m *launcherModel) rootRows(label func(string) string) []string {
+// rootInfo describes the root: the one in the environment, which wins, or
+// the one being typed: where it points and whether that exists, how many
+// projects use it, or what it is for.
+func (m *launcherModel) rootInfo() []string {
 	st := m.st
 	using := 0
 	for _, p := range m.cfg.Projects {
@@ -266,52 +332,54 @@ func (m *launcherModel) rootRows(label func(string) string) []string {
 	if using == 1 {
 		uses = "1 project uses it"
 	}
-	howTo := "set it in your shell profile: export RUNR_ROOT=~/code"
+	where := func(root string) string {
+		s := config.DisplayPath(root) + "  "
+		if fi, err := os.Stat(root); err == nil && fi.IsDir() {
+			s += st.ok.Render("✓") + " " + st.faint.Render("exists")
+		} else {
+			s += st.warn.Render("does not exist")
+		}
+		return s + st.faint.Render(" · "+uses)
+	}
+	env := "export RUNR_ROOT=…"
 	if runtime.GOOS == "windows" {
-		howTo = `set it with setx RUNR_ROOT C:\code, then open a new terminal`
+		env = "setx RUNR_ROOT …"
 	}
 
-	var first, second string
-	root, set, err := config.Root()
-	switch {
-	case err != nil:
-		first = st.err.Render(oneLine(err.Error()))
-		second = st.faint.Render("change it in your environment; " + howTo)
-	case !set:
-		first = st.warn.Render("not set")
+	if config.RootFromEnv() {
+		info := st.faint.Render("$RUNR_ROOT in the environment wins: ")
+		if root, _, err := config.Root(); err != nil {
+			info += st.err.Render(oneLine(err.Error()))
+		} else {
+			info += where(root)
+		}
+		return []string{info, st.faint.Render("the root saved here is used where it isn't set")}
+	}
+	v := strings.TrimSpace(m.settings.root.Value())
+	about := st.faint.Render("where you keep your repositories: a shared config writes dirs as $RUNR_ROOT/api")
+	if v == "" {
+		info := st.warn.Render("not set")
 		if using > 0 {
-			first += st.faint.Render(" · ") + st.warn.Render(uses+" and won't start")
-		} else {
-			first += st.faint.Render(" · lets a shared config write dirs as $RUNR_ROOT/api")
+			info += st.faint.Render(" · ") + st.warn.Render(uses+" and won't start")
 		}
-		second = st.faint.Render(howTo)
-	default:
-		first = config.DisplayPath(root) + "  "
-		if fi, err := os.Stat(root); err == nil && fi.IsDir() {
-			first += st.ok.Render("✓") + " " + st.faint.Render("exists")
-		} else {
-			first += st.warn.Render("does not exist")
-		}
-		first += st.faint.Render(" · " + uses)
-		second = st.faint.Render("from the environment; change it where it is set, e.g. your shell profile")
+		return []string{info, about}
 	}
-	rows := []string{
-		"  " + label("RUNR_ROOT") + first,
-		"  " + label("") + second,
+	root, err := config.CheckRoot(v)
+	if err != nil {
+		return []string{st.err.Render(err.Error()), about}
 	}
-	if path, err := config.Path(); err == nil {
-		rows = append(rows, "", "  "+label("config")+config.DisplayPath(path))
-	}
-	return rows
+	return []string{where(root), st.faint.Render("your own, in local.toml; " + env + " in the environment wins over it")}
 }
 
 // settingsHints are the help line's keys while the settings page is open.
 func (m *launcherModel) settingsHints() [][2]string {
-	enter := "save"
-	if m.settings.row == settingsEffect {
-		enter = "list"
+	switch m.settings.row {
+	case settingsEffect:
+		return [][2]string{{"↑↓", "move"}, {"←→", "change"}, {"enter", "list"}, {"space", "preview"}, {"ctrl+s", "save"}, {"esc", "cancel"}}
+	case settingsRoot:
+		return [][2]string{{"type", "a directory"}, {"↑↓", "move"}, {"enter", "save"}, {"esc", "cancel"}}
 	}
-	return [][2]string{{"↑↓", "move"}, {"←→", "change"}, {"enter", enter}, {"space", "preview"}, {"ctrl+s", "save"}, {"esc", "cancel"}}
+	return [][2]string{{"↑↓", "move"}, {"←→", "change"}, {"enter", "save"}, {"space", "preview"}, {"esc", "cancel"}}
 }
 
 // settingsTitle is the page's pane title.

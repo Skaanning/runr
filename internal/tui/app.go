@@ -159,9 +159,12 @@ func (a *appModel) backToLauncher() tea.Cmd {
 type LauncherSetup struct {
 	Config *config.Config
 	Start  StartFunc
-	Save   SaveFunc  // writes changes made in the forms; nil: kept in memory
-	Git    GitReader // reads the projects' git state; nil hides it
-	Last   *runrstate.LastSession
+	Save   SaveFunc // writes changes made in the forms; nil: kept in memory
+	// SaveLocal writes the personal settings (theme, settings page); nil:
+	// kept in memory.
+	SaveLocal SaveLocalFunc
+	Git       GitReader // reads the projects' git state; nil hides it
+	Last      *runrstate.LastSession
 	// Left, if set, are processes a killed runr left: the launcher (or the
 	// first view, which then starts its titles) asks whether to kill them.
 	Left       *Leftovers
@@ -185,7 +188,7 @@ type LauncherResult struct {
 //
 // The error is what Run returns about how the last running view ended.
 func RunLauncher(s LauncherSetup, sigs, hangups <-chan os.Signal) (LauncherResult, error) {
-	a := newAppModel(s, settingsStyles(s.Config.Settings))
+	a := newAppModel(s, settingsStyles(s.Config))
 	err := run(a, sigs, hangups)
 	res := LauncherResult{Detached: a.detached}
 	if a.running == nil {
@@ -201,6 +204,7 @@ func RunLauncher(s LauncherSetup, sigs, hangups <-chan os.Signal) (LauncherResul
 // newAppModel returns the app RunLauncher runs.
 func newAppModel(s LauncherSetup, st *styles) *appModel {
 	launcher := newLauncherModel(s.Config, s.Save, st)
+	launcher.saveLocal = s.SaveLocal
 	launcher.git = newGitTracker(s.Git)
 	launcher.bg = newBackgroundTracker(s.Background)
 	launcher.setLast(s.Last)
@@ -227,7 +231,7 @@ func newAppModel(s LauncherSetup, st *styles) *appModel {
 // ErrDetached when the user left the session running (d, for a Detacher),
 // and the session's Lost error when it ended without the view stopping it.
 func Run(sess Session, cfg *config.Config, names []string, git GitReader, left *Leftovers, sigs <-chan os.Signal) error {
-	m := newRunningModel(sess, cfg, names, settingsStyles(cfg.Settings))
+	m := newRunningModel(sess, cfg, names, settingsStyles(cfg))
 	m.git = newGitTracker(git)
 	if left != nil {
 		m.askLeftovers(left)
@@ -252,9 +256,9 @@ func (m *runningModel) ended() error {
 }
 
 // settingsStyles returns the styles for the theme settings.
-func settingsStyles(s config.Settings) *styles {
-	st := newStyles(themeNamed(s.Theme()))
-	st.paint = s.ThemeBackground()
+func settingsStyles(c *config.Config) *styles {
+	st := newStyles(themeNamed(c.Theme()))
+	st.paint = c.ThemeBackground()
 	return st
 }
 

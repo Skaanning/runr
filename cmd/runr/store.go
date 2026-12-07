@@ -7,12 +7,16 @@ import (
 	"github.com/Skaanning/runr/internal/config"
 )
 
-// store is the loaded config plus the path it came from.
+// store is the loaded config plus the path it came from, with the personal
+// settings from local.toml in cfg.Local.
 type store struct {
-	path string
-	cfg  *config.Config
+	path      string
+	localPath string
+	cfg       *config.Config
 }
 
+// loadStore loads the config and the personal settings, and makes the root
+// saved there the one $RUNR_ROOT falls back to.
 func loadStore() (*store, error) {
 	path, err := config.Path()
 	if err != nil {
@@ -22,7 +26,25 @@ func loadStore() (*store, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &store{path: path, cfg: cfg}, nil
+	localPath, err := config.LocalPath()
+	if err != nil {
+		return nil, err
+	}
+	local, err := config.LoadLocal(localPath)
+	if err != nil {
+		return nil, err
+	}
+	cfg.Local = *local
+	config.SetSavedRoot(local.Root)
+	return &store{path: path, localPath: localPath, cfg: cfg}, nil
+}
+
+// saveLocal validates the personal settings in cfg.Local and writes them.
+func (s *store) saveLocal() error {
+	if err := s.cfg.Local.Validate(); err != nil {
+		return err
+	}
+	return config.SaveLocal(s.localPath, &s.cfg.Local)
 }
 
 // save validates the config and writes it. Nothing is written if validation

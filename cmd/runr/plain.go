@@ -133,7 +133,7 @@ func newPlainPrinter(w io.Writer, cfg *config.Config, projects []string, colors 
 	for _, name := range projects {
 		proj := cfg.Projects[name]
 		// Named colors come from the theme, converted for the terminal.
-		fg := colors.profile.Convert(tui.ProjectColor(cfg.Settings.Theme(), cfg.ColorOf(name), colors.dark))
+		fg := colors.profile.Convert(tui.ProjectColor(cfg.Theme(), cfg.ColorOf(name), colors.dark))
 		p.labels[name] = p.paint(strings.Join(ansi.Style{}.ForegroundColor(fg), ";"), pad(proj.Label(name), p.width))
 	}
 	p.noticeP = p.paint("1", pad("runr", p.width))

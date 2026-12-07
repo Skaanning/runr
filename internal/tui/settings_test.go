@@ -2,6 +2,7 @@ package tui
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -28,7 +29,7 @@ func settingsScreen(t *testing.T, m *launcherModel) []string {
 }
 
 func TestSettingsPage(t *testing.T) {
-	var saved []*config.Config
+	var saved []*config.Local
 	var fail error
 	m := newThemeLauncher(t, "", &saved, &fail)
 	m.now = testNow
@@ -45,6 +46,12 @@ func TestSettingsPage(t *testing.T) {
 	}
 	if !strings.HasPrefix(rows[4], "  preview") || !strings.Contains(rows[6], "space  play again") {
 		t.Errorf("preview rows:\n%s", strings.Join(rows[4:7], "\n"))
+	}
+	if !strings.HasPrefix(rows[8], "  RUNR_ROOT   not saved, e.g. ~/code") {
+		t.Errorf("root row = %q", rows[8])
+	}
+	if !strings.HasPrefix(rows[12], "  config      ") || !strings.HasPrefix(rows[13], "  personal    ") || !strings.Contains(rows[13], "local.toml") {
+		t.Errorf("file rows:\n%s", strings.Join(rows[12:14], "\n"))
 	}
 	screen := launcherScreen(m)
 	if status := screen[28]; !strings.HasPrefix(status, "  SETTINGS  ") {
@@ -77,9 +84,7 @@ func TestSettingsPage(t *testing.T) {
 	if m.picker == nil {
 		t.Fatal("enter on the animation row didn't open the list")
 	}
-	for _, r := range "matr" {
-		m.Update(tea.KeyPressMsg{Code: r, Text: string(r)})
-	}
+	typeInto(m, "matr")
 	m.Update(key("enter"))
 	if m.picker != nil || m.settings == nil || m.settings.effect != "matrix" {
 		t.Fatalf("after picking matrix: picker %v, settings %v", m.picker != nil, m.settings != nil)
@@ -87,21 +92,21 @@ func TestSettingsPage(t *testing.T) {
 
 	// esc closes without saving.
 	m.Update(key("esc"))
-	if m.settings != nil || len(saved) > 0 || m.cfg.Settings.AnimationValue != "" {
+	if m.settings != nil || len(saved) > 0 || m.cfg.Local.Animation != "" {
 		t.Fatal("esc saved the settings or left them open")
 	}
 
-	// ctrl+s saves and plays the intro.
+	// ctrl+s saves to the personal settings and plays the intro.
 	m.Update(key("s"))
 	m.Update(key("down"))
 	m.Update(key("right")) // logo
 	m.Update(key("up"))
 	m.settings.effect = "matrix"
 	m.Update(key("ctrl+s"))
-	if len(saved) != 1 || saved[0].Settings.AnimationValue != "matrix" || saved[0].Settings.AnimationModeValue != "logo" {
+	if len(saved) != 1 || saved[0].Animation != "matrix" || saved[0].AnimationMode != "logo" {
 		t.Fatalf("saved %+v", saved)
 	}
-	if m.settings != nil || m.cfg.Settings.Animation() != "matrix" || !m.intro.playing(config.AnimationLogo) {
+	if m.settings != nil || m.cfg.Animation() != "matrix" || !m.intro.playing(config.AnimationLogo) {
 		t.Error("saving didn't close the page and play the intro")
 	}
 	if !strings.Contains(m.notice, "matrix on the runr mark") {
@@ -113,49 +118,84 @@ func TestSettingsPage(t *testing.T) {
 	m.settings.effect, m.settings.mode = config.AnimationRandom, config.AnimationOff
 	fail = errors.New("disk full")
 	m.Update(key("ctrl+s"))
-	if m.settings == nil || !strings.Contains(m.notice, "disk full") || m.cfg.Settings.Animation() != "matrix" {
+	if m.settings == nil || !strings.Contains(m.notice, "disk full") || m.cfg.Animation() != "matrix" {
 		t.Fatalf("failed save: page open %v, notice %q", m.settings != nil, m.notice)
 	}
 	fail = nil
 	m.Update(key("down"))
 	m.Update(key("enter")) // on the mode row: save
-	if len(saved) != 2 || saved[1].Settings.AnimationValue != "" || saved[1].Settings.AnimationModeValue != "" {
-		t.Fatalf("saved %+v", saved[1].Settings)
+	if len(saved) != 2 || saved[1].Animation != "" || saved[1].AnimationMode != "" {
+		t.Fatalf("saved %+v", saved[1])
 	}
-	if m.settings != nil || m.intro.player != nil || m.notice != "animation off" {
+	if m.settings != nil || m.intro.player != nil || !strings.Contains(m.notice, "animation off") {
 		t.Errorf("saving off: page open %v, playing %v, notice %q", m.settings != nil, m.intro.player != nil, m.notice)
 	}
 }
 
 func TestSettingsRoot(t *testing.T) {
-	cfg := launcherConfig(t)
+	var saved []*config.Local
+	var fail error
+	m := newThemeLauncher(t, "", &saved, &fail)
+	t.Cleanup(func() { config.SetSavedRoot("") })
 	root := t.TempDir()
-	cfg.Projects["api"].Dir = "$RUNR_ROOT/api"
-	m := newCardsLauncher(t, cfg, 120, 30)
-	rootRows := func() string {
+	if err := os.Mkdir(filepath.Join(root, "api"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	m.cfg.Projects["api"].Dir = "$RUNR_ROOT/api"
+	m.reload()
+	if !m.missing["api"] {
+		t.Fatal("api's dir counts as there without a root")
+	}
+	info := func() string {
 		rows := settingsScreen(t, m)
-		return rows[8] + "\n" + rows[9]
+		return strings.Join(rows[8:11], "\n")
 	}
 
-	t.Setenv(config.RootEnvVar, root)
-	if got := rootRows(); !strings.Contains(got, "RUNR_ROOT   "+config.DisplayPath(root)+"  ✓ exists · 1 project uses it") ||
-		!strings.Contains(got, "from the environment") {
-		t.Errorf("set:\n%s", got)
-	}
-
-	t.Setenv(config.RootEnvVar, filepath.Join(root, "gone"))
-	if got := rootRows(); !strings.Contains(got, "does not exist") {
-		t.Errorf("missing:\n%s", got)
-	}
-
-	t.Setenv(config.RootEnvVar, "")
-	if got := rootRows(); !strings.Contains(got, "not set · 1 project uses it and won't start") || !strings.Contains(got, "RUNR_ROOT=") {
+	got := info()
+	if !strings.Contains(got, "not set · 1 project uses it and won't start") {
 		t.Errorf("unset:\n%s", got)
 	}
 
+	// Typing on the root row edits it; q and space are text there.
+	m.Update(key("down"))
+	m.Update(key("down"))
+	if m.settings.row != settingsRoot || !m.settings.root.Focused() {
+		t.Fatal("the root's field isn't focused")
+	}
+	typeInto(m, "relative q")
+	if m.settings == nil || m.settings.root.Value() != "relative q" {
+		t.Fatalf("typed: page open %v", m.settings != nil)
+	}
+	if got := info(); !strings.Contains(got, "is not an absolute path") {
+		t.Errorf("relative:\n%s", got)
+	}
+	m.Update(key("enter"))
+	if m.settings == nil || len(saved) != 0 || !strings.Contains(m.notice, "is not an absolute path") {
+		t.Fatalf("a relative root was saved: %+v, notice %q", saved, m.notice)
+	}
+
+	m.settings.root.SetValue("")
+	m.Update(tea.PasteMsg{Content: root})
+	if got := info(); !strings.Contains(got, config.DisplayPath(root)+"  ✓ exists · 1 project uses it") || !strings.Contains(got, "your own, in local.toml") {
+		t.Errorf("typed root:\n%s", got)
+	}
+	m.Update(key("enter"))
+	if len(saved) != 1 || saved[0].Root != root || m.cfg.Local.Root != root {
+		t.Fatalf("saved %+v", saved)
+	}
+	if got, ok, _ := config.Root(); !ok || got != root || m.missing["api"] {
+		t.Errorf("after saving: Root() = %q, %v; api missing %v", got, ok, m.missing["api"])
+	}
+
+	// $RUNR_ROOT wins over the saved root.
+	env := t.TempDir()
+	t.Setenv(config.RootEnvVar, env)
+	if got := info(); !strings.Contains(got, "$RUNR_ROOT in the environment wins: "+config.DisplayPath(env)) {
+		t.Errorf("with $RUNR_ROOT:\n%s", got)
+	}
 	t.Setenv(config.RootEnvVar, "relative/dir")
-	if got := rootRows(); !strings.Contains(got, "is not an absolute path") {
-		t.Errorf("bad:\n%s", got)
+	if got := info(); !strings.Contains(got, "is not an absolute path") {
+		t.Errorf("bad $RUNR_ROOT:\n%s", got)
 	}
 }
 

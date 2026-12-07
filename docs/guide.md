@@ -127,7 +127,6 @@ so **comments in a hand-edited file are lost** after the next change made throug
 shutdown_timeout = "5s"
 scrollback_lines = 10000
 show_all = true
-theme = "tokyo-night"
 
 [projects.api]
 dir = "~/code/api"
@@ -154,13 +153,36 @@ backend = ["db", "api"]
 |---|---|---|
 | `shutdown_timeout` | `"5s"` | How long a stopping process gets before it is killed (Go duration: `500ms`, `10s`, `1m`). Docker Compose projects may need more, e.g. `"15s"`: stopping a Postgres container takes about 10 s |
 | `scrollback_lines` | `10000` | Lines of output kept per process |
+| `show_all` | `true` | List the registered projects that aren't running in the running view's sidebar, below the session's (`a` toggles it for a session) |
+| `log_dir` | — | Directory where every session appends each project's output to `<project>.log`, e.g. `"~/.local/state/runr/logs"`; `runr up --log-dir` overrides it (see [Saving logs](#saving-logs)) |
+| `error_pattern` | `'(?i)\b(error\|panic\|fatal\|exception\|traceback)\b'` | The [regular expression](https://pkg.go.dev/regexp/syntax) that marks a line of output as an error (see [Errors](#errors)), matched without the line's colors |
+
+### Personal settings
+
+Settings that are yours rather than the team's are kept apart from the config, in
+`local.toml` next to it (`~/.config/runr/local.toml` on Linux,
+`~/Library/Application Support/runr/local.toml` on macOS, `%AppData%\runr\local.toml` on
+Windows; `RUNR_LOCAL_CONFIG` points runr at another file). It stays there when
+`RUNR_CONFIG` points the config somewhere else, so a config can be shared as it is. The
+launcher's `t` and `s` and `runr theme <name>` write it; you can also edit it by hand:
+
+```toml
+theme = "tokyo-night"
+animation_mode = "logo"
+animation = "matrix"
+root = "~/code"
+```
+
+| Key | Default | Description |
+|---|---|---|
 | `theme` | `"terminal"` | Colors of the TUI: `terminal` (your terminal's own colors), `catppuccin`, `tokyo-night`, `gruvbox` or `nord`. See [Themes](#themes). |
 | `theme_background` | `false` | Paint the theme's background and text color behind the whole TUI instead of letting your terminal's show through. See [Themes](#themes). |
 | `animation_mode` | `"off"` | What the launcher's intro animates: `off`, `logo` (the runr wordmark) or `screen` (the whole launcher). See [Animations](#animations). |
 | `animation` | `"random"` | The intro's effect: `random` or one of the effects listed in the launcher's settings (`s`), e.g. `matrix`, `decrypt`, `rain`, `burn` |
-| `show_all` | `true` | List the registered projects that aren't running in the running view's sidebar, below the session's (`a` toggles it for a session) |
-| `log_dir` | — | Directory where every session appends each project's output to `<project>.log`, e.g. `"~/.local/state/runr/logs"`; `runr up --log-dir` overrides it (see [Saving logs](#saving-logs)) |
-| `error_pattern` | `'(?i)\b(error\|panic\|fatal\|exception\|traceback)\b'` | The [regular expression](https://pkg.go.dev/regexp/syntax) that marks a line of output as an error (see [Errors](#errors)), matched without the line's colors |
+| `root` | — | Where `$RUNR_ROOT` points while the environment variable isn't set (see [Sharing a config](#sharing-a-config)) |
+
+Older configs may have `theme` and `theme_background` under `[settings]`; they still apply
+until `local.toml` has its own, and picking a theme moves it there.
 
 ### Themes
 
@@ -208,7 +230,9 @@ letter or digit), and share one namespace so `runr up <name>` is never ambiguous
 
 ### Sharing a config
 
-Set `RUNR_ROOT` to the directory where you keep your repositories, e.g. in your shell profile:
+Tell runr where you keep your repositories: in the launcher's settings (`s`), which saves it
+as `root` in your [personal settings](#personal-settings), or with the `RUNR_ROOT`
+environment variable, which wins over it, e.g. in your shell profile:
 
 ```sh
 export RUNR_ROOT=~/work        # a teammate might use ~/src, or D:\src on Windows
@@ -223,11 +247,11 @@ dir = "$RUNR_ROOT/api"
 cmd = "go run ./cmd/server"
 ```
 
-While `RUNR_ROOT` is set, `runr add`, `runr edit --dir`, `runr import` and the launcher's form
+While the root is set, `runr add`, `runr edit --dir`, `runr import` and the launcher's form
 write directories under it this way by themselves; directories elsewhere keep their `~` or
 absolute form. To switch a project you added earlier, run `runr edit <name> --dir <its dir>`
-(or open it in the launcher's form and save). The value of `RUNR_ROOT` may start with `~` and
-must otherwise be an absolute path. Only the exact form `$RUNR_ROOT` is understood, not
+(or open it in the launcher's form and save). The root may start with `~` and must otherwise
+be an absolute path. Only the exact form `$RUNR_ROOT` is understood, not
 `${RUNR_ROOT}` or other variables.
 
 The launcher and the branch picker show the resolved directory (`~/work/api`); `runr ls`
@@ -235,8 +259,8 @@ shows the dir as written in the config. In the project form, `$RUNR_ROOT` is dra
 accent color (yellow while the variable isn't set), and the line under the field shows where
 it points: `✓ exists · ~/work/api`.
 
-The launcher's settings page (`s`) shows where it points. If `RUNR_ROOT` isn't set,
-projects that use it get a warning (`dir: $RUNR_ROOT is not set`) and `runr up` refuses to
+The launcher's settings page (`s`) shows where it points. If no root is set, projects that
+use it get a warning (`dir: $RUNR_ROOT is not set`) and `runr up` refuses to
 start them; the other projects work as usual.
 
 ### Worktrees
@@ -316,7 +340,7 @@ branch. On terminals shorter than 20 rows the `runr` mark makes room for the lis
 | `c` | Copy the command line that starts the project under the cursor the way runr does: `cd` to its directory, runr's default variables, its `env_file` and `env`, then the command, e.g. `cd ~/code/api && env FORCE_COLOR=1 … PORT=8080 /bin/sh -c 'go run .'` (`cmd.exe` syntax on Windows). It goes to the clipboard through the terminal (OSC 52; in tmux, `set-clipboard on`) and is shown on the bottom line |
 | `t` | Pick a color theme; the launcher previews the theme under the cursor, `enter` saves it, `esc` keeps the old one |
 | `a` | Play the intro animation again (see [Animations](#animations)) |
-| `s` | Settings: the intro animation's effect and mode, and where `RUNR_ROOT` points (see below) |
+| `s` | Settings: the intro animation's effect and mode, and where `$RUNR_ROOT` points (see below) |
 | `q`, `esc` | Quit |
 
 ![The new-project form, filled in](images/new-project.png)
@@ -351,15 +375,15 @@ plays only on terminals of 20 rows or more.
 
 ### Settings
 
-`s` opens the settings page. `↑↓` move between the animation and the mode, `←→` change them,
-and the preview plays the effect on the `runr` mark as you go (`space` plays it again).
-`enter` on the animation opens a list of every effect with a line about each; type to filter.
-`ctrl+s` (or `enter` on the mode) saves to the config and plays the intro; `esc` leaves
-without saving.
-
-The page also shows where `RUNR_ROOT` points, whether that directory exists and how many
-projects use it, or how to set it when it isn't set (see [Sharing a config](#sharing-a-config)).
-It is an environment variable, so it can't be changed from runr: set it in your shell profile.
+`s` opens the settings page. `↑↓` move between the animation, the mode and the root; `←→`
+change the animation and the mode, and the preview plays the effect on the `runr` mark as you
+go (`space` plays it again). `enter` on the animation opens a list of every effect with a line
+about each; type to filter. On the root, type the directory where you keep your repositories
+(see [Sharing a config](#sharing-a-config)); the page shows whether it exists and how many
+projects use it, and when `RUNR_ROOT` is set in the environment, that it wins. `ctrl+s` (or
+`enter` on the mode or the root) saves to your [personal settings](#personal-settings) and
+plays the intro; `esc` leaves without saving. The page ends with where the config and the
+personal settings are.
 
 ## The running view
 

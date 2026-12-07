@@ -58,7 +58,8 @@ Works on Linux, macOS and Windows.
 - **Interactive programs:** run a project on a terminal (`pty = true`) and attach to it to
   answer its prompts, e.g. a script that asks for a branch name.
 - **Shared configs:** write project directories as `$RUNR_ROOT/api`, so a team can share one
-  config while everyone keeps their checkouts in a different place.
+  config while everyone keeps their checkouts in a different place. Personal settings (the
+  theme, the root, the launcher's animation) live apart from it, in `local.toml`.
 - **Worktrees:** `runr up backend --worktree ../app-fix` runs the projects of that repository
   from a `git worktree` instead, handy for coding agents working in one.
 - **Detach and come back:** `d` leaves a session running in the background (or start it

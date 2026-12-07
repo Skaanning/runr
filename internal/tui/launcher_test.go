@@ -396,24 +396,29 @@ func TestAppStartsRunningView(t *testing.T) {
 	}
 }
 
-// newThemeLauncher returns a launcher whose saves are recorded in saved, or
-// fail with *fail if set.
-func newThemeLauncher(t *testing.T, theme string, saved *[]*config.Config, fail *error) *launcherModel {
+// newThemeLauncher returns a launcher whose saves of the personal settings
+// are recorded in saved, or fail with *fail if set. Saves of the config fail.
+func newThemeLauncher(t *testing.T, theme string, saved *[]*config.Local, fail *error) *launcherModel {
 	cfg := launcherConfig(t)
-	cfg.Settings.ThemeValue = theme
-	m := newLauncherModel(cfg, func(c *config.Config) error {
+	cfg.Local.Theme = theme
+	m := newLauncherModel(cfg, func(*config.Config) error {
+		t.Error("the config was saved")
+		return nil
+	}, newStyles(themeNamed(cfg.Theme())))
+	m.saveLocal = func(l *config.Local) error {
 		if *fail != nil {
 			return *fail
 		}
-		*saved = append(*saved, c)
+		cp := *l
+		*saved = append(*saved, &cp)
 		return nil
-	}, newStyles(themeNamed(cfg.Settings.Theme())))
+	}
 	m.Update(tea.WindowSizeMsg{Width: 120, Height: 14})
 	return m
 }
 
 func TestLauncherThemePicker(t *testing.T) {
-	var saved []*config.Config
+	var saved []*config.Local
 	var fail error
 	m := newThemeLauncher(t, "", &saved, &fail)
 	m.Update(key("t"))
@@ -444,11 +449,11 @@ func TestLauncherThemePicker(t *testing.T) {
 		t.Fatalf("preview = %q, want catppuccin", m.st.theme.about)
 	}
 	m.Update(key("enter"))
-	if m.picker != nil || len(saved) != 1 || saved[0].Settings.ThemeValue != "catppuccin" {
+	if m.picker != nil || len(saved) != 1 || saved[0].Theme != "catppuccin" {
 		t.Fatalf("picker open %v, saved %d", m.picker != nil, len(saved))
 	}
-	if m.cfg.Settings.Theme() != "catppuccin" || m.st.theme.about != catppuccin.about || m.notice != "theme set to catppuccin" {
-		t.Fatalf("theme %q, styles %q, notice %q", m.cfg.Settings.Theme(), m.st.theme.about, m.notice)
+	if m.cfg.Theme() != "catppuccin" || m.st.theme.about != catppuccin.about || m.notice != "theme set to catppuccin" {
+		t.Fatalf("theme %q, styles %q, notice %q", m.cfg.Theme(), m.st.theme.about, m.notice)
 	}
 
 	// Reopened, the cursor starts on the saved theme.
@@ -459,7 +464,7 @@ func TestLauncherThemePicker(t *testing.T) {
 }
 
 func TestLauncherPickerPaste(t *testing.T) {
-	var saved []*config.Config
+	var saved []*config.Local
 	var fail error
 	m := newThemeLauncher(t, "", &saved, &fail)
 	m.Update(key("t"))
@@ -473,7 +478,7 @@ func TestLauncherPickerPaste(t *testing.T) {
 }
 
 func TestLauncherThemePickerCancel(t *testing.T) {
-	var saved []*config.Config
+	var saved []*config.Local
 	var fail error
 	m := newThemeLauncher(t, "nord", &saved, &fail)
 	m.Update(key("t"))
@@ -487,13 +492,13 @@ func TestLauncherThemePickerCancel(t *testing.T) {
 		t.Fatalf("preview = %q, want gruvbox", m.st.theme.about)
 	}
 	m.Update(key("esc"))
-	if m.picker != nil || len(saved) != 0 || m.cfg.Settings.Theme() != "nord" || m.st.theme.about != nord.about {
-		t.Fatalf("picker open %v, saved %d, theme %q, styles %q", m.picker != nil, len(saved), m.cfg.Settings.Theme(), m.st.theme.about)
+	if m.picker != nil || len(saved) != 0 || m.cfg.Theme() != "nord" || m.st.theme.about != nord.about {
+		t.Fatalf("picker open %v, saved %d, theme %q, styles %q", m.picker != nil, len(saved), m.cfg.Theme(), m.st.theme.about)
 	}
 }
 
 func TestLauncherThemePickerSaveFails(t *testing.T) {
-	var saved []*config.Config
+	var saved []*config.Local
 	fail := errors.New("permission denied")
 	m := newThemeLauncher(t, "", &saved, &fail)
 	m.Update(key("t"))
@@ -501,8 +506,8 @@ func TestLauncherThemePickerSaveFails(t *testing.T) {
 	m.Update(key("down"))
 	m.Update(key("down")) // tokyo-night
 	m.Update(key("enter"))
-	if m.cfg.Settings.ThemeValue != "" || m.st.theme.about != terminalTheme.about {
-		t.Fatalf("theme %q, styles %q, want the terminal theme kept", m.cfg.Settings.ThemeValue, m.st.theme.about)
+	if m.cfg.Local.Theme != "" || m.st.theme.about != terminalTheme.about {
+		t.Fatalf("theme %q, styles %q, want the terminal theme kept", m.cfg.Local.Theme, m.st.theme.about)
 	}
 	if m.notice != "can't save the theme: permission denied" {
 		t.Fatalf("notice = %q", m.notice)
@@ -510,7 +515,7 @@ func TestLauncherThemePickerSaveFails(t *testing.T) {
 }
 
 func TestLauncherThemePicker16Colors(t *testing.T) {
-	var saved []*config.Config
+	var saved []*config.Local
 	var fail error
 	m := newThemeLauncher(t, "", &saved, &fail)
 	m.Update(tea.ColorProfileMsg{Profile: colorprofile.ANSI})
@@ -521,6 +526,35 @@ func TestLauncherThemePicker16Colors(t *testing.T) {
 	}
 	if rows[5] != "  catppuccin   mocha · latte" {
 		t.Fatalf("row = %q (no swatch on 16 colors)", rows[5])
+	}
+}
+
+func TestLauncherThemeMovesFromTheConfig(t *testing.T) {
+	cfg := launcherConfig(t)
+	cfg.Settings.ThemeValue = "gruvbox" // where themes used to be
+	var savedCfg []*config.Config
+	var savedLocal []*config.Local
+	m := newLauncherModel(cfg, func(c *config.Config) error {
+		savedCfg = append(savedCfg, c.Clone())
+		return nil
+	}, settingsStyles(cfg))
+	m.saveLocal = func(l *config.Local) error {
+		cp := *l
+		savedLocal = append(savedLocal, &cp)
+		return nil
+	}
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 14})
+	m.Update(key("t"))
+	if it, _ := m.picker.selected(); it.name != "gruvbox" {
+		t.Fatalf("cursor on %q, want the config's gruvbox", it.name)
+	}
+	m.Update(key("down")) // nord
+	m.Update(key("enter"))
+	if len(savedLocal) != 1 || savedLocal[0].Theme != "nord" {
+		t.Fatalf("personal settings saved: %+v", savedLocal)
+	}
+	if len(savedCfg) != 1 || savedCfg[0].Settings.ThemeValue != "" || cfg.Settings.ThemeValue != "" || cfg.Theme() != "nord" {
+		t.Fatalf("the config's theme wasn't taken out: %d saves", len(savedCfg))
 	}
 }
 

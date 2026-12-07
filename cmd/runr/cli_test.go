@@ -10,13 +10,14 @@ import (
 	"github.com/Skaanning/runr/internal/state"
 )
 
-// testEnv points runr at a fresh config file, and its state (session
-// files, the last session) at a fresh directory, for the duration of the
-// test. $RUNR_ROOT is cleared.
+// testEnv points runr at a fresh config file and personal settings file,
+// and its state (session files, the last session) at a fresh directory, for
+// the duration of the test. $RUNR_ROOT is cleared.
 func testEnv(t *testing.T) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "config.toml")
 	t.Setenv(config.EnvVar, path)
+	t.Setenv(config.LocalEnvVar, filepath.Join(filepath.Dir(path), "local.toml"))
 	t.Setenv(state.EnvVar, t.TempDir())
 	t.Setenv(config.RootEnvVar, "")
 	return path

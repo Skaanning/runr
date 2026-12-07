@@ -26,6 +26,9 @@ import (
 // SaveFunc validates and writes a changed config.
 type SaveFunc func(*config.Config) error
 
+// SaveLocalFunc validates and writes changed personal settings (local.toml).
+type SaveLocalFunc func(*config.Local) error
+
 // editForm is an open project or group form.
 type editForm struct {
 	title    string       // the pane's title, e.g. "new project"

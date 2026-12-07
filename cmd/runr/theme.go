@@ -31,19 +31,27 @@ func newThemeCmd() *cobra.Command {
 				tw := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
 				for _, name := range config.ThemeNames {
 					marker := " "
-					if name == s.cfg.Settings.Theme() {
+					if name == s.cfg.Theme() {
 						marker = "*"
 					}
 					fmt.Fprintf(tw, "%s %s\t%s\n", marker, name, tui.ThemeAbout(name))
 				}
 				return tw.Flush()
 			}
-			s.cfg.Settings.ThemeValue = args[0]
-			warnings, err := s.save()
-			if err != nil {
+			s.cfg.Local.Theme = args[0]
+			if err := s.saveLocal(); err != nil {
 				return err
 			}
 			fmt.Fprintf(out, "Theme set to %s\n", args[0])
+			if s.cfg.Settings.ThemeValue == "" {
+				return nil
+			}
+			// Themes used to be in the config: it moves to local.toml.
+			s.cfg.Settings.ThemeValue = ""
+			warnings, err := s.save()
+			if err != nil {
+				return fmt.Errorf("can't take the old theme out of %s: %w", s.path, err)
+			}
 			printWarnings(cmd.ErrOrStderr(), warnings, "")
 			return nil
 		},

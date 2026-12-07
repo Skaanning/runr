@@ -3,8 +3,11 @@ package main
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/Skaanning/runr/internal/config"
 )
 
 // mainEnv makes the test binary act like runr itself, e.g. as a session
@@ -17,6 +20,16 @@ const mainEnv = "RUNR_TEST_MAIN"
 const sleepEnv = "RUNR_TEST_SLEEP"
 
 func TestMain(m *testing.M) {
+	tmp := ""
+	if os.Getenv(config.LocalEnvVar) == "" {
+		// Never the user's own personal settings, also in tests that don't
+		// call testEnv (helper processes inherit it).
+		var err error
+		if tmp, err = os.MkdirTemp("", "runr-test-local-"); err != nil {
+			panic(err)
+		}
+		os.Setenv(config.LocalEnvVar, filepath.Join(tmp, "local.toml"))
+	}
 	if text := os.Getenv(sleepEnv); text != "" {
 		fmt.Println(text)
 		time.Sleep(time.Minute)
@@ -27,5 +40,9 @@ func TestMain(m *testing.M) {
 		os.Exit(0)
 	}
 	testHelpers()
-	os.Exit(m.Run())
+	code := m.Run()
+	if tmp != "" {
+		os.RemoveAll(tmp)
+	}
+	os.Exit(code)
 }

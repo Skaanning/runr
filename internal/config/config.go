@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/pelletier/go-toml/v2"
@@ -38,6 +39,10 @@ type Config struct {
 	Settings Settings            `toml:"settings,omitempty"`
 	Projects map[string]*Project `toml:"projects,omitempty"`
 	Groups   map[string][]string `toml:"groups,omitempty"`
+	// Local are the personal settings, from local.toml (see LoadLocal):
+	// never written to the config, which may be shared, nor sent to
+	// attached views.
+	Local Local `toml:"-" json:"-"`
 }
 
 // Settings holds global options. Zero values mean "use the default"; use the
@@ -50,26 +55,6 @@ type Settings struct {
 	ThemeBackgroundValue bool     `toml:"theme_background,omitempty"`
 	LogDirValue          string   `toml:"log_dir,omitempty"`
 	ErrorPatternValue    string   `toml:"error_pattern,omitempty"`
-	AnimationValue       string   `toml:"animation,omitempty"`
-	AnimationModeValue   string   `toml:"animation_mode,omitempty"`
-}
-
-// Animation is the effect the launcher's intro plays, one of
-// AnimationNames(); "random" picks one each time.
-func (s Settings) Animation() string {
-	if s.AnimationValue == "" {
-		return AnimationRandom
-	}
-	return s.AnimationValue
-}
-
-// AnimationMode is what the launcher's intro animates, one of
-// AnimationModes: nothing (off, the default), the wordmark, or the screen.
-func (s Settings) AnimationMode() string {
-	if s.AnimationModeValue == "" {
-		return AnimationOff
-	}
-	return s.AnimationModeValue
 }
 
 // ErrorPattern is the regular expression that marks a line of output as an
@@ -87,7 +72,8 @@ func (s Settings) LogDir() (string, error) {
 	return ExpandHome(s.LogDirValue)
 }
 
-// Theme is the name of the UI's color theme, one of ThemeNames.
+// Theme is the theme set in the config, from before themes moved to
+// local.toml; use Config.Theme.
 func (s Settings) Theme() string {
 	if s.ThemeValue == "" {
 		return ThemeNames[0]
@@ -95,8 +81,8 @@ func (s Settings) Theme() string {
 	return s.ThemeValue
 }
 
-// ThemeBackground reports whether the UI paints the theme's background
-// instead of letting the terminal's show through (default false).
+// ThemeBackground is theme_background as set in the config, from before
+// themes moved to local.toml; use Config.ThemeBackground.
 func (s Settings) ThemeBackground() bool {
 	return s.ThemeBackgroundValue
 }
@@ -311,7 +297,12 @@ func Save(path string, c *Config) error {
 	if err != nil {
 		return fmt.Errorf("encoding config: %w", err)
 	}
+	return writeAtomic(path, data)
+}
 
+// writeAtomic writes data to path through a temporary file, creating parent
+// directories as needed. The file is private (0600).
+func writeAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return fmt.Errorf("creating config directory: %w", err)
@@ -356,21 +347,54 @@ func ExpandHome(path string) (string, error) {
 	return filepath.Join(home, path[1:]), nil
 }
 
-// Root returns the shared root for project directories from $RUNR_ROOT, with
-// ~ expanded; ok is false when the variable is unset or empty. The root must
-// be an absolute path.
+// savedRoot is the root saved in local.toml (SetSavedRoot).
+var savedRoot atomic.Pointer[string]
+
+// SetSavedRoot sets the root saved in local.toml, used while $RUNR_ROOT
+// isn't set.
+func SetSavedRoot(v string) {
+	v = strings.TrimSpace(v)
+	savedRoot.Store(&v)
+}
+
+// RootFromEnv reports whether $RUNR_ROOT is set, which wins over the root
+// saved in local.toml.
+func RootFromEnv() bool {
+	return strings.TrimSpace(os.Getenv(RootEnvVar)) != ""
+}
+
+// Root returns the shared root for project directories, with ~ expanded:
+// $RUNR_ROOT, or else the root saved in local.toml. ok is false when neither
+// is set. The root must be an absolute path.
 func Root() (root string, ok bool, err error) {
-	v := strings.TrimSpace(os.Getenv(RootEnvVar))
-	if v == "" {
+	if v := strings.TrimSpace(os.Getenv(RootEnvVar)); v != "" {
+		root, err = CheckRoot(v)
+		if err != nil {
+			return "", false, fmt.Errorf("%s=%s %w", RootEnvVar, v, err)
+		}
+		return root, true, nil
+	}
+	v := savedRoot.Load()
+	if v == nil || *v == "" {
 		return "", false, nil
 	}
-	if root, err = ExpandHome(v); err != nil {
-		return "", false, err
+	if root, err = CheckRoot(*v); err != nil {
+		return "", false, fmt.Errorf("root = %s in local.toml %w", *v, err)
+	}
+	return root, true, nil
+}
+
+// CheckRoot returns a root as written, ~ expanded and cleaned, or an error
+// (to follow the value) when it isn't an absolute path.
+func CheckRoot(v string) (string, error) {
+	root, err := ExpandHome(strings.TrimSpace(v))
+	if err != nil {
+		return "", err
 	}
 	if !filepath.IsAbs(root) {
-		return "", false, fmt.Errorf("%s=%s is not an absolute path", RootEnvVar, v)
+		return "", errors.New("is not an absolute path")
 	}
-	return filepath.Clean(root), true, nil
+	return filepath.Clean(root), nil
 }
 
 // rootRel reports whether dir is in root form, $RUNR_ROOT or $RUNR_ROOT
@@ -469,7 +493,10 @@ func NormalizeDir(dir string) (string, error) {
 
 // Clone returns a deep copy of the config.
 func (c *Config) Clone() *Config {
-	out := &Config{Settings: c.Settings}
+	out := &Config{Settings: c.Settings, Local: c.Local}
+	if b := c.Local.ThemeBackground; b != nil {
+		out.Local.ThemeBackground = new(*b)
+	}
 	if c.Projects != nil {
 		out.Projects = make(map[string]*Project, len(c.Projects))
 		for name, p := range c.Projects {

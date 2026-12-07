@@ -383,26 +383,98 @@ func TestTheme(t *testing.T) {
 	}
 }
 
-func TestAnimation(t *testing.T) {
-	if got := (Settings{}).Animation(); got != "random" {
-		t.Errorf("default animation = %q", got)
-	}
-	if got := (Settings{}).AnimationMode(); got != "off" {
-		t.Errorf("default animation_mode = %q", got)
+func TestLocal(t *testing.T) {
+	c := New()
+	if c.Animation() != "random" || c.AnimationMode() != "off" || c.Theme() != "terminal" || c.ThemeBackground() {
+		t.Errorf("defaults: %q %q %q %v", c.Animation(), c.AnimationMode(), c.Theme(), c.ThemeBackground())
 	}
 	names := AnimationNames()
 	if len(names) < 2 || names[0] != "random" || !slices.Contains(names, "matrix") {
 		t.Errorf("AnimationNames() = %v", names)
 	}
-	c, err := Load(writeFile(t, "[settings]\nanimation = \"matrix\"\nanimation_mode = \"screen\"\n"))
+
+	// The theme of an older config applies until local.toml has one.
+	c.Settings.ThemeValue, c.Settings.ThemeBackgroundValue = "nord", true
+	if c.Theme() != "nord" || !c.ThemeBackground() {
+		t.Error("the config's theme isn't used")
+	}
+
+	path := filepath.Join(t.TempDir(), "runr", "local.toml")
+	if l, err := LoadLocal(path); err != nil || *l != (Local{}) {
+		t.Fatalf("missing file: %+v, %v", l, err)
+	}
+	off := false
+	want := Local{Theme: "gruvbox", ThemeBackground: &off, Animation: "matrix", AnimationMode: "screen", Root: "~/code"}
+	if err := SaveLocal(path, &want); err != nil {
+		t.Fatal(err)
+	}
+	l, err := LoadLocal(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if a, m := c.Settings.Animation(), c.Settings.AnimationMode(); a != "matrix" || m != "screen" {
-		t.Errorf("animation = %q, mode = %q", a, m)
+	if l.Theme != "gruvbox" || l.ThemeBackground == nil || *l.ThemeBackground || l.Animation != "matrix" || l.AnimationMode != "screen" || l.Root != "~/code" {
+		t.Errorf("round trip: %+v", l)
 	}
-	if _, err := c.Validate(); err != nil {
-		t.Error(err)
+	c.Local = *l
+	if c.Theme() != "gruvbox" || c.ThemeBackground() || c.Animation() != "matrix" || c.AnimationMode() != "screen" {
+		t.Error("local.toml doesn't win over the config")
+	}
+	if cl := c.Clone(); cl.Local.ThemeBackground == c.Local.ThemeBackground || cl.Local.Theme != "gruvbox" {
+		t.Error("Clone doesn't copy the personal settings")
+	}
+
+	// local.toml stays out of the config file.
+	cfgPath := filepath.Join(t.TempDir(), "config.toml")
+	if err := Save(cfgPath, c); err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(cfgPath); strings.Contains(string(data), "gruvbox") || strings.Contains(string(data), "matrix") {
+		t.Errorf("the config has the personal settings:\n%s", data)
+	}
+
+	for content, want := range map[string]string{
+		"animation = \"sparkle\"\n":   `animation: unknown animation "sparkle"`,
+		"animation_mode = \"full\"\n": `animation_mode: unknown mode "full" (one of off, logo, screen)`,
+		"theme = \"solarized\"\n":     `theme: unknown theme "solarized"`,
+		"colour = \"red\"\n":          "unknown field",
+		"shutdown_timeout = \"5s\"\n": "unknown field",
+	} {
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := LoadLocal(path); err == nil || !strings.Contains(err.Error(), want) || !strings.Contains(err.Error(), path) {
+			t.Errorf("%q: err = %v, want %q", content, err, want)
+		}
+	}
+
+	t.Setenv(LocalEnvVar, path)
+	if got, err := LocalPath(); err != nil || got != path {
+		t.Errorf("LocalPath() = %q, %v", got, err)
+	}
+}
+
+func TestSavedRoot(t *testing.T) {
+	home := t.TempDir()
+	setHome(t, home)
+	t.Cleanup(func() { SetSavedRoot("") })
+	t.Setenv(RootEnvVar, "")
+
+	SetSavedRoot("~/code")
+	if got, ok, err := Root(); err != nil || !ok || got != filepath.Join(home, "code") || RootFromEnv() {
+		t.Errorf("saved root: %q, %v, %v", got, ok, err)
+	}
+	t.Setenv(RootEnvVar, filepath.Join(home, "work")) // the environment wins
+	if got, _, _ := Root(); got != filepath.Join(home, "work") || !RootFromEnv() {
+		t.Errorf("with $RUNR_ROOT: %q", got)
+	}
+	t.Setenv(RootEnvVar, "")
+	SetSavedRoot("code")
+	if _, _, err := Root(); err == nil || err.Error() != "root = code in local.toml is not an absolute path" {
+		t.Errorf("relative saved root: %v", err)
+	}
+	SetSavedRoot("")
+	if _, ok, err := Root(); ok || err != nil {
+		t.Errorf("no root: %v, %v", ok, err)
 	}
 }
 

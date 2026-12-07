@@ -18,7 +18,7 @@ import (
 // settings and the fixed test clock.
 func introLauncher(t *testing.T, mode, effect string, width, height int) *launcherModel {
 	cfg := launcherConfig(t)
-	cfg.Settings.AnimationModeValue, cfg.Settings.AnimationValue = mode, effect
+	cfg.Local.AnimationMode, cfg.Local.Animation = mode, effect
 	m := newCardsLauncher(t, cfg, width, height)
 	m.now = testNow
 	return m
@@ -147,7 +147,7 @@ func TestIntroStaleTicks(t *testing.T) {
 
 func TestIntroWaitsForSize(t *testing.T) {
 	cfg := launcherConfig(t)
-	cfg.Settings.AnimationModeValue = config.AnimationLogo
+	cfg.Local.AnimationMode = config.AnimationLogo
 	m := newLauncherModel(cfg, nil, newStyles(terminalTheme))
 	m.Init()
 	if m.intro.player != nil || !m.introDue {

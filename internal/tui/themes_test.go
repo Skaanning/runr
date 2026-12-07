@@ -167,14 +167,14 @@ func TestFormTheme(t *testing.T) {
 func TestThemeBackground(t *testing.T) {
 	cfg := launcherConfig(t)
 	cfg.Settings.ThemeValue = "catppuccin"
-	m := newLauncherModel(cfg, nil, settingsStyles(cfg.Settings))
+	m := newLauncherModel(cfg, nil, settingsStyles(cfg))
 	m.Update(tea.WindowSizeMsg{Width: 96, Height: 14})
 	if v := m.View(); v.BackgroundColor != nil || v.ForegroundColor != nil {
 		t.Fatal("painted without theme_background")
 	}
 
 	cfg.Settings.ThemeBackgroundValue = true
-	m = newLauncherModel(cfg, nil, settingsStyles(cfg.Settings))
+	m = newLauncherModel(cfg, nil, settingsStyles(cfg))
 	m.Update(tea.WindowSizeMsg{Width: 96, Height: 14})
 	if v := m.View(); v.BackgroundColor != nil {
 		t.Fatal("painted before the terminal told its background")

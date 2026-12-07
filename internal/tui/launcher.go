@@ -38,26 +38,29 @@ type startMsg struct {
 // launcherModel lists groups and projects, lets the user pick what to start,
 // and edits the registry through forms.
 type launcherModel struct {
-	cfg      *config.Config
-	st       *styles
-	save     SaveFunc       // nil: changes are only kept in memory
-	items    []launcherItem // groups first, then projects, each sorted
-	selected map[string]bool
-	missing  map[string]bool        // projects whose dir does not exist
-	cursor   int                    // index into items
-	cardCol  int                    // column of the card the cursor left the cards from, downwards
-	top      int                    // first row shown, see rows
-	notice   string                 // shown instead of the help line until the next key
-	form     *editForm              // open project or group form, or nil
-	confirm  *confirmation          // open delete confirmation, or nil
-	picker   *picker                // open branch or theme picker, or nil
-	settings *settingsPage          // open settings page (s), or nil
-	ask      *question              // open question in the help line (pull?), or nil
-	output   []string               // output of a failed git action, shown until the next key
-	skipped  bool                   // output is about skipped repositories only (P), not failures
-	jump     bool                   // jump mode (/): every item shows its letter, see jumpLabel
-	lastArgs map[string]string      // extra arguments typed last, by project (R)
-	last     *runrstate.LastSession // the last session, which l starts; nil if none
+	cfg  *config.Config
+	st   *styles
+	save SaveFunc // nil: changes are only kept in memory
+	// saveLocal writes the personal settings (the theme, the settings
+	// page's); nil: they are only kept in memory.
+	saveLocal SaveLocalFunc
+	items     []launcherItem // groups first, then projects, each sorted
+	selected  map[string]bool
+	missing   map[string]bool        // projects whose dir does not exist
+	cursor    int                    // index into items
+	cardCol   int                    // column of the card the cursor left the cards from, downwards
+	top       int                    // first row shown, see rows
+	notice    string                 // shown instead of the help line until the next key
+	form      *editForm              // open project or group form, or nil
+	confirm   *confirmation          // open delete confirmation, or nil
+	picker    *picker                // open branch or theme picker, or nil
+	settings  *settingsPage          // open settings page (s), or nil
+	ask       *question              // open question in the help line (pull?), or nil
+	output    []string               // output of a failed git action, shown until the next key
+	skipped   bool                   // output is about skipped repositories only (P), not failures
+	jump      bool                   // jump mode (/): every item shows its letter, see jumpLabel
+	lastArgs  map[string]string      // extra arguments typed last, by project (R)
+	last      *runrstate.LastSession // the last session, which l starts; nil if none
 
 	bg           *backgroundTracker // sessions running elsewhere; nil: not shown
 	sessCursor   int                // index into the running sessions; -1: the cursor is in items
@@ -285,7 +288,7 @@ func (m *launcherModel) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "t":
 			return m, m.openThemes()
 		case "a":
-			if m.cfg.Settings.AnimationMode() == config.AnimationOff {
+			if m.cfg.AnimationMode() == config.AnimationOff {
 				m.notice = "the animation is off: s opens the settings"
 				return m, nil
 			}
@@ -487,7 +490,7 @@ func (m *launcherModel) jumpLabelAt(i int) string {
 // drawn in the theme under the cursor until one is picked or esc restores
 // the saved one.
 func (m *launcherModel) openThemes() tea.Cmd {
-	current := m.cfg.Settings.Theme()
+	current := m.cfg.Theme()
 	items := make([]pickerItem, len(config.ThemeNames))
 	for i, name := range config.ThemeNames {
 		t := themeNamed(name)
@@ -514,25 +517,39 @@ func (m *launcherModel) openThemes() tea.Cmd {
 	return cmd
 }
 
-// saveTheme makes the named theme the configured one.
+// saveTheme makes the named theme the configured one, in the personal
+// settings. A theme set in the config, where themes used to be, is taken
+// out of it.
 func (m *launcherModel) saveTheme(name string) {
-	c := *m.cfg // save only reads it
-	c.Settings.ThemeValue = name
-	if m.save != nil {
-		if err := m.save(&c); err != nil {
+	local := m.cfg.Local
+	local.Theme = name
+	if m.saveLocal != nil {
+		if err := m.saveLocal(&local); err != nil {
 			m.notice = "can't save the theme: " + oneLine(err.Error())
 			m.restoreTheme()
 			return
 		}
 	}
-	m.cfg.Settings.ThemeValue = name
+	m.cfg.Local.Theme = name
 	m.st.setTheme(themeNamed(name))
 	m.notice = "theme set to " + name
+	if m.cfg.Settings.ThemeValue == "" {
+		return
+	}
+	c := *m.cfg // save only reads it
+	c.Settings.ThemeValue = ""
+	if m.save != nil {
+		if err := m.save(&c); err != nil {
+			m.notice += " · can't take the old theme out of the config: " + oneLine(err.Error())
+			return
+		}
+	}
+	m.cfg.Settings.ThemeValue = ""
 }
 
 // restoreTheme draws the launcher in the configured theme again.
 func (m *launcherModel) restoreTheme() {
-	m.st.setTheme(themeNamed(m.cfg.Settings.Theme()))
+	m.st.setTheme(themeNamed(m.cfg.Theme()))
 }
 
 // busy reports whether something else has the screen.

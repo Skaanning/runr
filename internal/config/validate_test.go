@@ -186,17 +186,6 @@ func TestValidateErrors(t *testing.T) {
 			[]string{`settings: theme: unknown theme "solarized" (one of terminal, catppuccin, tokyo-night, gruvbox, nord)`},
 		},
 		{
-			"unknown animation",
-			func(c *Config) {
-				c.Settings.AnimationValue = "sparkle"
-				c.Settings.AnimationModeValue = "full"
-			},
-			[]string{
-				`settings: animation: unknown animation "sparkle" (random or an effect name; see the launcher's settings, s)`,
-				`settings: animation_mode: unknown mode "full" (one of off, logo, screen)`,
-			},
-		},
-		{
 			"bad error_pattern",
 			func(c *Config) { c.Settings.ErrorPatternValue = "(error" },
 			[]string{"settings: error_pattern: invalid regex: error parsing regexp: missing closing ): `(error`"},
@@ -356,5 +345,15 @@ func TestValidateRootUnset(t *testing.T) {
 	}
 	if len(warnings) != 1 || warnings[0].String() != `project "api": dir: $RUNR_ROOT is not set` {
 		t.Errorf("warnings: %v", warnings)
+	}
+}
+
+func TestExampleLocalIsValid(t *testing.T) {
+	l, err := LoadLocal(filepath.Join("..", "..", "examples", "local.toml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if l.Theme != "terminal" || l.AnimationMode != "off" || l.Animation != "random" || l.Root != "~/code" || l.ThemeBackground == nil {
+		t.Errorf("example = %+v", l)
 	}
 }

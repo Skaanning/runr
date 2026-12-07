@@ -121,16 +121,15 @@ func (m *launcherModel) playIntro() tea.Cmd {
 		return nil
 	}
 	m.introDue = false
-	s := m.cfg.Settings
-	switch s.AnimationMode() {
+	switch m.cfg.AnimationMode() {
 	case config.AnimationLogo:
 		if m.showWordmark() {
-			fx := introEffect(s.Animation(), m.st.introPalette(), 0)
+			fx := introEffect(m.cfg.Animation(), m.st.introPalette(), 0)
 			return m.intro.start(config.AnimationLogo, fx, wordmarkText, 0, 0, m.now())
 		}
 	case config.AnimationScreen:
 		if m.width >= minWidth && m.height >= minHeight {
-			fx := introEffect(s.Animation(), m.st.introPalette(), screenIntroDuration)
+			fx := introEffect(m.cfg.Animation(), m.st.introPalette(), screenIntroDuration)
 			return m.intro.start(config.AnimationScreen, fx, ansi.Strip(m.renderLauncher()), m.width, m.height, m.now())
 		}
 	}

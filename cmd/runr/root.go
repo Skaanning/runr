@@ -149,8 +149,11 @@ func runLauncherWith(stderr io.Writer, s *store, first *control.Remote, left *tu
 		_, err := (&store{path: s.path, cfg: c}).save()
 		return err
 	}
+	saveLocal := func(l *config.Local) error {
+		return (&store{localPath: s.localPath, cfg: &config.Config{Local: *l}}).saveLocal()
+	}
 	setup := tui.LauncherSetup{
-		Config: s.cfg, Start: start, Save: save, Git: gitReader(), Last: loadLast(),
+		Config: s.cfg, Start: start, Save: save, SaveLocal: saveLocal, Git: gitReader(), Last: loadLast(),
 		Left: left, Background: newBackground(),
 	}
 	if first != nil {

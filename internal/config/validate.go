@@ -76,12 +76,6 @@ func (c *Config) Validate() (warnings []Issue, err error) {
 	if t := c.Settings.ThemeValue; t != "" && !slices.Contains(ThemeNames, t) {
 		addErr("settings", "", "theme", "unknown theme %q (one of %s)", t, strings.Join(ThemeNames, ", "))
 	}
-	if a := c.Settings.AnimationValue; a != "" && !slices.Contains(AnimationNames(), a) {
-		addErr("settings", "", "animation", "unknown animation %q (random or an effect name; see the launcher's settings, s)", a)
-	}
-	if m := c.Settings.AnimationModeValue; m != "" && !slices.Contains(AnimationModes, m) {
-		addErr("settings", "", "animation_mode", "unknown mode %q (one of %s)", m, strings.Join(AnimationModes, ", "))
-	}
 	if _, err := regexp.Compile(c.Settings.ErrorPatternValue); err != nil {
 		addErr("settings", "", "error_pattern", "invalid regex: %v", err)
 	}

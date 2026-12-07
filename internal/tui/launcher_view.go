@@ -372,7 +372,7 @@ func (m *launcherModel) help() string {
 	}
 	keys = append(keys, [2]string{"t", "theme"}, [2]string{"/", "jump"})
 	// Narrow terminals drop hints from before q quit first.
-	if m.cfg.Settings.AnimationMode() != config.AnimationOff {
+	if m.cfg.AnimationMode() != config.AnimationOff {
 		keys = append(keys, [2]string{"a", "animate"})
 	}
 	keys = append(keys, [2]string{"s", "settings"}, [2]string{"q", "quit"})
