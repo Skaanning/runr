@@ -314,6 +314,7 @@ branch. On terminals shorter than 20 rows the `runr` mark makes room for the lis
 | `P` | Pull the git repositories of the selection, or of the group or project under the cursor, after confirming |
 | `c` | Copy the command line that starts the project under the cursor the way runr does: `cd` to its directory, runr's default variables, its `env_file` and `env`, then the command, e.g. `cd ~/code/api && env FORCE_COLOR=1 … PORT=8080 /bin/sh -c 'go run .'` (`cmd.exe` syntax on Windows). It goes to the clipboard through the terminal (OSC 52; in tmux, `set-clipboard on`) and is shown on the bottom line |
 | `t` | Pick a color theme; the launcher previews the theme under the cursor, `enter` saves it, `esc` keeps the old one |
+| `a` | Play the intro animation again (see [Animations](#animations)) |
 | `q`, `esc` | Quit |
 
 ![The new-project form, filled in](images/new-project.png)
@@ -332,6 +333,17 @@ exists): type to filter, `enter` opens a folder, `backspace` goes up, `ctrl+o` u
 shown and `esc` goes back to the form. Git repositories are marked `git`. Quotes around a
 directory or env file are dropped, so a path from Explorer's "Copy as path" can be pasted
 as is.
+
+### Animations
+
+The launcher can play a short intro animation when it opens: when runr starts, and when you
+come back to it from a session. `animation_mode` says what it animates: `logo` (the `runr`
+mark, while the rest of the launcher works as usual), `screen` (the whole launcher; any key
+skips it) or `off`, the default. `animation` picks the effect: one of the 38 of
+[tarang](https://github.com/vyrx-dev/tarang) (`matrix`, `decrypt`, `rain`, `burn`,
+`fireworks`, …) or `random` for a different one each time. Once it is done the launcher is
+drawn in its theme again. `a` plays it again. The `logo` mode needs the `runr` mark, so it
+plays only on terminals of 20 rows or more.
 
 ## The running view
 

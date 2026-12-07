@@ -7,6 +7,8 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/colorprofile"
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/Skaanning/runr/internal/config"
 )
 
 const (
@@ -36,12 +38,20 @@ func (m *launcherModel) showWordmark() bool {
 // it, between blank rows.
 func (m *launcherModel) wordmarkRows() []string {
 	rows := []string{""}
+	var frame []string // the intro's, while it plays over the wordmark
+	if m.intro.playing(config.AnimationLogo) {
+		frame = m.intro.lines(m.st.profile)
+	}
 	for i, line := range wordmark {
 		letters := []rune(line)
 		var b strings.Builder
 		b.WriteString(strings.Repeat(" ", listIndent))
-		for k, style := range m.st.wordmark {
-			b.WriteString(style.Render(string(letters[k*3 : k*3+3])))
+		if i < len(frame) {
+			b.WriteString(frame[i])
+		} else {
+			for k, style := range m.st.wordmark {
+				b.WriteString(style.Render(string(letters[k*3 : k*3+3])))
+			}
 		}
 		switch {
 		case i == 1:

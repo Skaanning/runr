@@ -152,7 +152,7 @@ func (a *appModel) backToLauncher() tea.Cmd {
 	}
 	l.gitStale = true // the running view refreshed only its own projects
 	l.Update(a.size)
-	return tea.Batch(l.bg.resume(), clockTick(l, l.now()), tea.RequestBackgroundColor)
+	return tea.Batch(l.bg.resume(), clockTick(l, l.now()), tea.RequestBackgroundColor, l.playIntro())
 }
 
 // LauncherSetup is what RunLauncher shows.

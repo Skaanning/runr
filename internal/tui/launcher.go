@@ -68,8 +68,11 @@ type launcherModel struct {
 	gitStale bool // the config or a repository changed; refresh the git state
 	cleaning bool // leftover processes are being stopped
 
+	intro    intro // the animation played when the launcher opens and on a
+	introDue bool  // play the intro once the size is known
+
 	width, height int
-	now           func() time.Time // for the clock
+	now           func() time.Time // for the clock and the intro
 }
 
 func newLauncherModel(cfg *config.Config, save SaveFunc, st *styles) *launcherModel {
@@ -104,7 +107,7 @@ func (m *launcherModel) reload() {
 }
 
 func (m *launcherModel) Init() tea.Cmd {
-	return tea.Batch(m.git.refresh(m.gitDirs()), m.bg.refresh(), tea.RequestBackgroundColor, clockTick(m, m.now()))
+	return tea.Batch(m.git.refresh(m.gitDirs()), m.bg.refresh(), tea.RequestBackgroundColor, clockTick(m, m.now()), m.playIntro())
 }
 
 func (m *launcherModel) gitDirs() map[string]string {
@@ -112,15 +115,28 @@ func (m *launcherModel) gitDirs() map[string]string {
 }
 
 func (m *launcherModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-	switch msg.(type) {
+	switch msg := msg.(type) {
 	case gitMsg, gitTickMsg:
 		return m, m.git.update(msg, m.gitDirs)
+	case introTickMsg:
+		return m, m.intro.update(msg)
+	case tea.KeyPressMsg:
+		if m.intro.playing(config.AnimationScreen) { // any key skips it
+			m.intro.stop()
+			if msg.String() == "ctrl+c" {
+				return m, tea.Quit
+			}
+			return m, nil
+		}
 	}
 	if cmd, ok := m.bg.update(msg); ok {
 		m.setSessions()
 		return m, cmd
 	}
 	_, cmd := m.update(msg)
+	if _, ok := msg.(tea.WindowSizeMsg); ok {
+		cmd = tea.Batch(cmd, m.resized())
+	}
 	if m.gitStale {
 		m.gitStale = false
 		cmd = tea.Batch(cmd, m.git.refresh(m.gitDirs()))
@@ -261,6 +277,12 @@ func (m *launcherModel) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, m.openPull()
 		case "t":
 			return m, m.openThemes()
+		case "a":
+			if m.cfg.Settings.AnimationMode() == config.AnimationOff {
+				m.notice = "the animation is off: s opens the settings"
+				return m, nil
+			}
+			return m, m.playIntro()
 		case "c":
 			if it, ok := m.current(); ok && !it.group {
 				var cmd tea.Cmd

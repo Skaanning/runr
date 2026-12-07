@@ -50,7 +50,9 @@ Works on Linux, macOS and Windows.
 - **Dependencies and readiness:** projects start after what they depend on is ready — when
   a log line matches, a port or health URL answers, or a one-shot task (a migration,
   `npm install`) has finished.
-- **Launcher:** pick groups and projects to start, and add or edit them in forms.
+- **Launcher:** pick groups and projects to start, and add or edit them in forms. It can
+  open with an intro animation of the `runr` mark or the whole screen (effects by
+  [tarang](https://github.com/vyrx-dev/tarang)).
 - **Running view:** every process with its state, uptime, ports and git branch; combined or
   per-process logs with search; restart, stop and start processes as you go.
 - **Interactive programs:** run a project on a terminal (`pty = true`) and attach to it to

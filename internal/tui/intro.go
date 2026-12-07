@@ -1,0 +1,156 @@
+package tui
+
+import (
+	"math/rand/v2"
+	"strings"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/colorprofile"
+	"github.com/charmbracelet/x/ansi"
+	"github.com/vyrx-dev/tarang"
+	"github.com/vyrx-dev/tarang/effects"
+
+	"github.com/Skaanning/runr/internal/config"
+)
+
+// The launcher's intro: a tarang effect played over the wordmark or the
+// whole launcher when it opens (the animation and animation_mode settings).
+
+// introEvery is how often a playing intro is advanced and redrawn.
+const introEvery = time.Second / 30
+
+// introTickMsg advances the intro it belongs to; at is when it fired. Ticks
+// of an older generation are ignored, so a replay never runs two loops.
+type introTickMsg struct {
+	owner *intro
+	gen   int
+	at    time.Time
+}
+
+// intro plays one effect until it is done, then draws nothing: the caller
+// draws its usual, styled text again.
+type intro struct {
+	player *tarang.Player // nil: not playing
+	mode   string         // config.AnimationLogo or config.AnimationScreen
+	gen    int
+	last   time.Time // when it was last advanced
+}
+
+// playing reports whether the intro is playing in the given mode.
+func (in *intro) playing(mode string) bool {
+	return in.player != nil && in.mode == mode
+}
+
+// start plays the named effect (or a random one) over text on a width by
+// height grid (non-positive: the text's own size), from now.
+func (in *intro) start(mode, effect, text string, width, height int, now time.Time) tea.Cmd {
+	in.stop()
+	fx := introEffect(effect)
+	if fx == nil {
+		return nil
+	}
+	in.player = tarang.New(text, fx, tarang.WithSize(width, height), tarang.WithSeed(uint64(now.UnixNano())))
+	in.mode, in.last = mode, now
+	if in.player.Done() {
+		in.player = nil
+		return nil
+	}
+	return in.tick()
+}
+
+// stop ends the intro; its pending tick is ignored.
+func (in *intro) stop() {
+	in.player = nil
+	in.gen++
+}
+
+func (in *intro) tick() tea.Cmd {
+	owner, gen := in, in.gen
+	return tea.Tick(introEvery, func(t time.Time) tea.Msg { return introTickMsg{owner: owner, gen: gen, at: t} })
+}
+
+// update advances the intro by the time since the last tick and returns the
+// next tick, or nil when the effect is done or the tick isn't the intro's.
+func (in *intro) update(msg introTickMsg) tea.Cmd {
+	if msg.owner != in || msg.gen != in.gen || in.player == nil {
+		return nil
+	}
+	if dt := msg.at.Sub(in.last); dt > 0 {
+		in.player.Advance(dt)
+	}
+	in.last = msg.at
+	if in.player.Done() {
+		in.player = nil
+		return nil
+	}
+	return in.tick()
+}
+
+// lines returns the current frame, one string per row, in the terminal's
+// color profile.
+func (in *intro) lines(profile colorprofile.Profile) []string {
+	return strings.Split(in.player.Frame().String(tarangProfile(profile)), "\n")
+}
+
+// introEffect returns the named effect, a random one for "random", or nil
+// for an unknown name.
+func introEffect(name string) tarang.Effect {
+	if name == config.AnimationRandom {
+		names := effects.Names()
+		name = names[rand.IntN(len(names))]
+	}
+	fx, _ := effects.ByName(name)
+	return fx
+}
+
+// tarangProfile maps the terminal's color profile to tarang's.
+func tarangProfile(p colorprofile.Profile) tarang.ColorProfile {
+	switch {
+	case p >= colorprofile.TrueColor:
+		return tarang.ProfileTrueColor
+	case p >= colorprofile.ANSI256:
+		return tarang.ProfileANSI256
+	case p >= colorprofile.ANSI:
+		return tarang.ProfileANSI16
+	}
+	return tarang.ProfileNone
+}
+
+// wordmarkText is the wordmark as plain text, the logo intro's target.
+var wordmarkText = strings.Join(wordmark[:], "\n")
+
+// playIntro plays the configured intro from the start: over the wordmark
+// (when it is shown) or over the whole launcher. Nothing when it is off.
+func (m *launcherModel) playIntro() tea.Cmd {
+	m.intro.stop()
+	if m.width == 0 {
+		m.introDue = true // when the size is known
+		return nil
+	}
+	m.introDue = false
+	s := m.cfg.Settings
+	switch s.AnimationMode() {
+	case config.AnimationLogo:
+		if m.showWordmark() {
+			return m.intro.start(config.AnimationLogo, s.Animation(), wordmarkText, 0, 0, m.now())
+		}
+	case config.AnimationScreen:
+		if m.width >= minWidth && m.height >= minHeight {
+			return m.intro.start(config.AnimationScreen, s.Animation(), ansi.Strip(m.renderLauncher()), m.width, m.height, m.now())
+		}
+	}
+	return nil
+}
+
+// resized handles a new terminal size: the intro that waited for it starts,
+// and one playing over the screen stops, since the screen changed.
+func (m *launcherModel) resized() tea.Cmd {
+	if m.introDue {
+		return m.playIntro()
+	}
+	if m.intro.playing(config.AnimationScreen) {
+		m.intro.stop()
+	}
+	return nil
+}

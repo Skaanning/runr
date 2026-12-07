@@ -10,6 +10,8 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/Skaanning/runr/internal/config"
 )
 
 // Drawing the launcher: the group cards and project list, the status bar
@@ -23,7 +25,15 @@ func (m *launcherModel) View() tea.View {
 	return v
 }
 
+// render draws the launcher, or the intro while it plays over the screen.
 func (m *launcherModel) render() string {
+	if m.intro.playing(config.AnimationScreen) {
+		return strings.Join(m.intro.lines(m.st.profile), "\n")
+	}
+	return m.renderLauncher()
+}
+
+func (m *launcherModel) renderLauncher() string {
 	if m.width == 0 {
 		return ""
 	}
@@ -350,6 +360,9 @@ func (m *launcherModel) help() string {
 	}
 	if len(m.items) > 0 {
 		keys = append(keys, [2]string{"R", "args"})
+	}
+	if m.cfg.Settings.AnimationMode() != config.AnimationOff {
+		keys = append(keys, [2]string{"a", "animate"})
 	}
 	keys = append(keys, [2]string{"t", "theme"}, [2]string{"/", "jump"}, [2]string{"q", "quit"})
 	switch {
