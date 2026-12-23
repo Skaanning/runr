@@ -285,6 +285,7 @@ func (s *Server) status() Status {
 			Args:      in.Args,
 			Dir:       in.Dir,
 			Ports:     listening[in.Name],
+			StartSeq:  in.StartSeq,
 		}
 		if l := s.info.Labels[in.Name]; l != "" {
 			p.Label = l
@@ -384,6 +385,13 @@ func (s *Server) logs(enc *json.Encoder, req Request, gone <-chan struct{}) {
 	if n := len(lines); n > 0 {
 		last = lines[n-1].Seq
 	}
+	if req.SinceStart {
+		var trimmed []string
+		lines, trimmed = s.sinceStart(lines)
+		if len(trimmed) > 0 && enc.Encode(Reply{Trimmed: trimmed}) != nil {
+			return
+		}
+	}
 	if req.Errors {
 		lines = errorLines(lines)
 	}
@@ -428,6 +436,33 @@ func (s *Server) logs(enc *json.Encoder, req Request, gone <-chan struct{}) {
 			return
 		}
 	}
+}
+
+// sinceStart keeps the lines of each project's most recent run, and reports
+// the projects whose run began before their oldest line kept. Lines that
+// arrive later all belong to a run that began after the snapshot's.
+func (s *Server) sinceStart(lines []supervisor.LogLine) ([]supervisor.LogLine, []string) {
+	starts := map[string]uint64{}
+	for _, in := range s.target.Processes() {
+		starts[in.Name] = in.StartSeq
+	}
+	var out []supervisor.LogLine
+	var trimmed []string
+	seen := map[string]bool{}
+	for _, l := range lines {
+		start := starts[l.Project]
+		if !seen[l.Project] {
+			seen[l.Project] = true
+			if start != 0 && l.Seq > start {
+				trimmed = append(trimmed, l.Project)
+			}
+		}
+		if start != 0 && l.Seq >= start {
+			out = append(out, l)
+		}
+	}
+	slices.Sort(trimmed)
+	return out, trimmed
 }
 
 // send writes lines, reporting false once writing fails.

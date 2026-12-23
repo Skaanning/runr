@@ -566,9 +566,10 @@ func (s *Supervisor) setState(m *managed, state State) {
 }
 
 // system appends a runr-generated line to a project's log.
-func (s *Supervisor) system(m *managed, format string, args ...any) {
+func (s *Supervisor) system(m *managed, format string, args ...any) LogLine {
 	line := s.logs.Append(m.name, System, fmt.Sprintf(format, args...))
 	s.events.push(LineEvent{Line: line})
+	return line
 }
 
 // warn appends a runr-generated warning and reports it with a WarningEvent.

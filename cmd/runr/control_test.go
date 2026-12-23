@@ -281,6 +281,55 @@ func TestLogsUntilCommand(t *testing.T) {
 	}
 }
 
+func TestLogsSinceStartCommand(t *testing.T) {
+	sess := startSessionWith(t, map[string]*config.Project{
+		"db":  {Cmd: "echo db up; exec sleep 30"},
+		"api": {Cmd: "echo api up; exec sleep 30"},
+	}, "db", "api")
+	waitOutput(t, sess.out, "│ api up")
+	mustRun(t, "restart", "api", "--wait")
+	deadline := time.Now().Add(10 * time.Second)
+	for strings.Count(mustRun(t, "logs", "api"), "│ api up") < 2 {
+		if time.Now().After(deadline) {
+			t.Fatalf("no second run:\n%s", mustRun(t, "logs", "api"))
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	out := mustRun(t, "logs", "api", "--since-start")
+	if strings.Count(out, "│ api up") != 1 || strings.Count(out, "» starting: ") != 1 || strings.Contains(out, "stopped") {
+		t.Errorf("logs api --since-start:\n%s", out)
+	}
+	if first, _, _ := strings.Cut(out, "\n"); !strings.Contains(first, "» starting: ") {
+		t.Errorf("first line %q is not the start line", first)
+	}
+	// Both projects: db's only run, api's latest; -n still limits.
+	out = mustRun(t, "logs", "--since-start")
+	if strings.Count(out, "│ api up") != 1 || strings.Count(out, "│ db up") != 1 {
+		t.Errorf("logs --since-start:\n%s", out)
+	}
+	if out := mustRun(t, "logs", "api", "--since-start", "-n", "1"); strings.Count(out, "\n") != 1 {
+		t.Errorf("logs --since-start -n 1:\n%s", out)
+	}
+}
+
+func TestKnowsStarts(t *testing.T) {
+	started := time.Now()
+	cases := []struct {
+		procs []control.Process
+		want  bool
+	}{
+		{nil, true},
+		{[]control.Process{{Name: "api", StartedAt: started, StartSeq: 3}, {Name: "web"}}, true}, // web never started
+		{[]control.Process{{Name: "api", StartedAt: started}}, false},                            // an older runr's session
+	}
+	for _, c := range cases {
+		if got := knowsStarts(control.Status{Processes: c.procs}); got != c.want {
+			t.Errorf("%+v: %v, want %v", c.procs, got, c.want)
+		}
+	}
+}
+
 func TestActionCommands(t *testing.T) {
 	old := pollEvery
 	pollEvery = 5 * time.Millisecond

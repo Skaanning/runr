@@ -215,6 +215,54 @@ func TestLogs(t *testing.T) {
 	}
 }
 
+func TestLogsSinceStart(t *testing.T) {
+	target := newTarget()
+	target.logs = supervisor.NewLogs(3)
+	l := target.logs
+	l.Append("db", supervisor.System, "starting: db 1")                                                        // 1
+	l.Append("api", supervisor.System, "starting: api 1")                                                      // 2
+	l.Append("api", supervisor.Stdout, "api run 1")                                                            // 3
+	l.Append("api", supervisor.System, "stopped")                                                              // 4
+	l.Append("api", supervisor.System, "starting: api 2")                                                      // 5
+	l.Append("db", supervisor.Stdout, "db 1 a")                                                                // 6
+	l.AppendLine(supervisor.LogLine{Project: "api", Stream: supervisor.Stderr, Text: "api fail", Error: true}) // 7
+	l.Append("db", supervisor.Stdout, "db 1 b")                                                                // 8
+	l.Append("db", supervisor.Stdout, "db 1 c")                                                                // 9: db's first line is gone
+	l.Append("web", supervisor.Stdout, "web waiting")                                                          // 10: never started
+	target.procs[0].StartSeq = 1
+	target.procs[1].StartSeq = 5
+	target.procs = append(target.procs, supervisor.ProcessInfo{Name: "web", State: supervisor.Blocked})
+	s := listen(t, shortDir(t), target, 1)
+
+	cases := []struct {
+		req     Request
+		want    []string
+		trimmed []string
+	}{
+		{Request{Op: OpLogs, SinceStart: true}, []string{"starting: api 2", "db 1 a", "api fail", "db 1 b", "db 1 c"}, []string{"db"}},
+		{Request{Op: OpLogs, SinceStart: true, Names: []string{"api"}}, []string{"starting: api 2", "api fail"}, nil},
+		{Request{Op: OpLogs, SinceStart: true, Errors: true}, []string{"api fail"}, []string{"db"}},
+		{Request{Op: OpLogs, SinceStart: true, Tail: 1, Names: []string{"api"}}, []string{"api fail"}, nil},
+		{Request{Op: OpLogs, SinceStart: true, Names: []string{"web"}}, nil, nil},
+	}
+	for _, c := range cases {
+		replies, err := collect(t, s.Path(), c.req)
+		if err != nil {
+			t.Fatalf("%+v: %v", c.req, err)
+		}
+		if got := lineTexts(replies); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%+v: %q, want %q", c.req, got, c.want)
+		}
+		var trimmed []string
+		for _, r := range replies {
+			trimmed = append(trimmed, r.Trimmed...)
+		}
+		if !reflect.DeepEqual(trimmed, c.trimmed) {
+			t.Errorf("%+v: trimmed %q, want %q", c.req, trimmed, c.trimmed)
+		}
+	}
+}
+
 func TestLogsFollow(t *testing.T) {
 	old := followEvery
 	followEvery = time.Millisecond

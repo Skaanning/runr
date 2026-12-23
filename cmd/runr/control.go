@@ -241,12 +241,23 @@ func startedAt(t, now time.Time) string {
 	return t.Format("Jan 2 15:04")
 }
 
+// knowsStarts reports whether a session tells where its projects' runs
+// begin (StartSeq), which sessions of runr before --since-start don't.
+func knowsStarts(st control.Status) bool {
+	for _, p := range st.Processes {
+		if !p.StartedAt.IsZero() && p.StartSeq == 0 {
+			return false
+		}
+	}
+	return true
+}
+
 // errMatched ends a follow once a line matches --until.
 var errMatched = errors.New("a line matched")
 
 func newLogsCmd() *cobra.Command {
 	var lines, pid int
-	var follow, errorsOnly bool
+	var follow, errorsOnly, sinceStart bool
 	var until string
 	var timeout time.Duration
 	cmd := &cobra.Command{
@@ -262,11 +273,17 @@ func newLogsCmd() *cobra.Command {
 			"so an earlier run's line can't match. The expression is matched against a\n" +
 			"line's text, without the time and label; runr's own lines count too, e.g.\n" +
 			"--until '^(exited|crashed|stopped|failed to start)' to wait until a job is\n" +
-			"done.",
+			"done.\n\n" +
+			"--since-start prints only each project's most recent run, from runr's\n" +
+			"\"starting:\" line on (all of it, unless -n is given), e.g. after\n" +
+			"runr restart --wait.",
 		ValidArgsFunction: completeProjectsAndGroups,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if lines < 0 {
 				return errors.New("--lines can't be negative")
+			}
+			if sinceStart && !cmd.Flags().Changed("lines") {
+				lines = 0
 			}
 			var re *regexp.Regexp
 			if cmd.Flags().Changed("until") {
@@ -285,6 +302,9 @@ func newLogsCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if sinceStart && !knowsStarts(sess.Status) {
+				return fmt.Errorf("--since-start: session %d was started by an older runr; start it again with this one", sess.Status.Pid)
+			}
 			ctx, cancel := context.WithCancelCause(cmd.Context())
 			defer cancel(nil)
 			if re != nil && timeout > 0 {
@@ -298,8 +318,11 @@ func newLogsCmd() *cobra.Command {
 			}
 			labels := logLabels(sess.Status, names)
 			w := bufio.NewWriter(out)
-			req := control.Request{Op: control.OpLogs, Names: names, Tail: lines, Errors: errorsOnly, Follow: follow}
+			req := control.Request{Op: control.OpLogs, Names: names, Tail: lines, Errors: errorsOnly, Follow: follow, SinceStart: sinceStart}
 			err = control.DoContext(ctx, sess.Path, req, func(r control.Reply) error {
+				for _, name := range r.Trimmed {
+					fmt.Fprintf(cmd.ErrOrStderr(), "runr: %s's earlier lines from this run are no longer kept\n", name)
+				}
 				l := r.Line
 				if l != nil {
 					w.WriteString(logfile.Format(l.Time.Local(), labels[l.Project], l.Runr, l.Text))
@@ -342,6 +365,7 @@ func newLogsCmd() *cobra.Command {
 	cmd.Flags().BoolVar(&errorsOnly, "errors", false, "only lines that look like errors (settings.error_pattern) and crashes")
 	cmd.Flags().StringVar(&until, "until", "", "follow until a new line matches this regular expression, then exit")
 	cmd.Flags().DurationVar(&timeout, "timeout", time.Minute, "with --until, give up after this long (0: never)")
+	cmd.Flags().BoolVar(&sinceStart, "since-start", false, "only each project's most recent run (all of it unless -n is given)")
 	sessionFlag(cmd, &pid)
 	return cmd
 }

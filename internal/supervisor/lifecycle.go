@@ -30,11 +30,13 @@ func (s *Supervisor) spawn(m *managed) {
 	command := m.project.CommandWith(m.info.Args)
 
 	// Logged before spawning so it precedes the process's first output.
+	var start LogLine
 	if m.info.Dir != "" {
-		s.system(m, "starting: %s (in %s)", command, m.info.Dir)
+		start = s.system(m, "starting: %s (in %s)", command, m.info.Dir)
 	} else {
-		s.system(m, "starting: %s", command)
+		start = s.system(m, "starting: %s", command)
 	}
+	m.info.StartSeq = start.Seq
 	spec, err := s.spec(m.project, command, m.info.Dir)
 	if err == nil {
 		m.proc, err = proc.Start(spec, s.lineHandler(m))

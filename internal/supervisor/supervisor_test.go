@@ -499,6 +499,44 @@ func TestRestart(t *testing.T) {
 	}
 }
 
+func TestStartSeq(t *testing.T) {
+	s, r := newTestSupervisor(t, map[string]string{"api": "echo run; sleep 30"})
+	// startLine is the line StartSeq points at.
+	startLine := func(seq uint64) string {
+		for _, l := range s.Logs().Lines("api") {
+			if l.Seq == seq {
+				return l.Text
+			}
+		}
+		return ""
+	}
+	if err := s.Start("api"); err != nil {
+		t.Fatal(err)
+	}
+	waitLog(t, s, "api", "out:run")
+	first := r.waitState(t, "api", Running).StartSeq
+	if got := startLine(first); !strings.HasPrefix(got, "starting: ") {
+		t.Fatalf("first StartSeq %d is %q", first, got)
+	}
+	if err := s.Restart("api"); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for countLines(logLines(s, "api"), "out:run") < 2 {
+		if time.Now().After(deadline) {
+			t.Fatalf("no second run; logs %q", logLines(s, "api"))
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	second := r.waitState(t, "api", Running).StartSeq
+	if second <= first || !strings.HasPrefix(startLine(second), "starting: ") {
+		t.Errorf("second StartSeq %d (%q), first %d", second, startLine(second), first)
+	}
+	if got := s.Processes()[0].StartSeq; got != second {
+		t.Errorf("Processes: StartSeq %d, want %d", got, second)
+	}
+}
+
 func TestRestartWhenNotAlive(t *testing.T) {
 	s, r := newTestSupervisor(t, map[string]string{"api": "echo run"})
 	if err := s.Start("api"); err != nil {

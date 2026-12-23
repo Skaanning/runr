@@ -68,7 +68,10 @@ type Request struct {
 	Tail   int      `json:"tail,omitempty"`   // logs: the last this many lines; 0: all buffered
 	Errors bool     `json:"errors,omitempty"` // logs: only error lines
 	Follow bool     `json:"follow,omitempty"` // logs: keep sending new lines
-	Force  bool     `json:"force,omitempty"`  // down: kill instead of stopping gracefully
+	// SinceStart (logs): only lines of each project's most recent run, from
+	// its "starting:" line on; none of projects never started.
+	SinceStart bool `json:"since_start,omitempty"`
+	Force      bool `json:"force,omitempty"` // down: kill instead of stopping gracefully
 
 	// Dirs are directories to run projects in instead of their configured
 	// ones, by project (start, restart): set before they start, and kept.
@@ -80,6 +83,11 @@ type Reply struct {
 	Error  string  `json:"error,omitempty"`
 	Status *Status `json:"status,omitempty"`
 	Line   *Line   `json:"line,omitempty"`
+
+	// Trimmed (logs, with SinceStart, before the lines): projects whose
+	// run began before the oldest line still kept, so its first lines are
+	// missing.
+	Trimmed []string `json:"trimmed,omitempty"`
 }
 
 // Status describes a session.
@@ -115,6 +123,7 @@ type Process struct {
 	Args      string    `json:"args,omitempty"`      // extra arguments
 	Dir       string    `json:"dir,omitempty"`       // where it runs, when not its configured dir
 	Ports     []int     `json:"ports,omitempty"`     // listening TCP ports, if they can be read
+	StartSeq  uint64    `json:"start_seq,omitempty"` // Seq of the most recent run's first line (see Line)
 }
 
 // Line is a log line (see supervisor.LogLine). Text is as the program

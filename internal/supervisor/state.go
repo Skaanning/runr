@@ -56,4 +56,5 @@ type ProcessInfo struct {
 	Args      string          // extra arguments of the most recent start (see Supervisor.SetArgs)
 	Dir       string          // the directory of the most recent start if not the configured one (see Supervisor.SetDir)
 	Errors    int             // error lines of the most recent run (see LogLine.Error)
+	StartSeq  uint64          // Seq of the most recent run's "starting:" line; 0: never started
 }

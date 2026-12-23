@@ -39,7 +39,7 @@ Everything about using runr. For a short introduction, see the [README](../READM
 | `runr group ls` | List groups |
 | `runr theme [name]` | List the color themes (the current one marked with `*`), or set one |
 | `runr status [--json]` | Show the runr sessions running in the background or in other terminals, and their processes (see [Talking to a running session](#talking-to-a-running-session)) |
-| `runr logs [name...] [-n N] [-f] [--errors] [--until RE]` | Print a running session's recent output, keep following it, or wait for a line |
+| `runr logs [name...] [-n N] [-f] [--errors] [--until RE] [--since-start]` | Print a running session's recent output, keep following it, or wait for a line |
 | `runr start\|stop\|restart <name...> [--wait]` | Start, stop or restart projects and groups in a running session; `--wait` reports how it went; `start` and `restart` take `--worktree <dir>` too |
 | `runr down [--force]` | Stop a running session, as `q` does there; `--force` kills its processes |
 | `runr attach [--session <pid>]` | Open the running view of a session running in the background or in another terminal (see [Attaching to a session](#attaching-to-a-session)) |
@@ -589,6 +589,7 @@ runr logs --errors            # only error lines (settings.error_pattern) and cr
 runr logs -f api web          # keep printing new lines until Ctrl+C or the session ends
 runr logs -f api | grep -m1 listening   # ends as soon as grep has its line
 runr logs api --until 'Job .* done'     # wait for a new line that matches, then exit
+runr logs api --since-start   # only api's current run, e.g. after a restart
 ```
 
 ```
@@ -612,6 +613,13 @@ from an earlier run can't end the wait. The expression is matched against a line
 without the time and label, and runr's own lines count too:
 `--until '^(exited|crashed|stopped|failed to start)'` waits until a project's current run is
 over.
+
+`--since-start` prints only each project's most recent run, from runr's `starting:` line
+on, and nothing of earlier runs: what a restart printed, without the crash before it. It
+prints the whole run unless `-n` is given, and works with `--errors`, `-f` and `--until`.
+Projects that haven't started yet print nothing. If a run is longer than what runr keeps,
+a note on stderr says its first lines are gone. Sessions started by a runr older than
+`--since-start` refuse it; start them again.
 
 ```bash
 runr restart api --wait       # restart api; wait until it is ready again
@@ -666,6 +674,7 @@ The commands an agent needs:
 | `runr status --json` | Every session and its processes: state, pid, ports, error count, how the last run ended |
 | `runr logs api --errors -n 50` | api's recent error lines and crashes, in plain text |
 | `runr logs api -n 200` | The context around them |
+| `runr logs api --since-start` | Only api's current run, e.g. right after a restart, without earlier runs' output |
 | `runr restart api --wait` | Restarts api after a change; exit code 0 once it is ready, 1 with its last 20 lines if it crashes, is blocked or isn't ready within `--timeout` (default 1m) |
 | `runr start worker --wait` | Starts a project (and what it needs) in your session |
 | `runr logs api --until 'listening on' --timeout 2m` | Waits for a new line that matches, e.g. after a hot reload or triggering a job; exit code 1 if none came in time |
@@ -696,7 +705,8 @@ the developer is watching. Don't start your own servers on the same ports.
 - See what runs: `runr status` (`--json` for details). Exit code 1: nothing runs; then
   start it yourself in the background with `runr up -d backend` and stop it with
   `runr down` when you're done.
-- Read logs: `runr logs <project> -n 100`; only errors and crashes: `--errors`.
+- Read logs: `runr logs <project> -n 100`; only errors and crashes: `--errors`; only
+  the current run (e.g. after a restart): `--since-start`.
   To wait for something to show up in the logs: `runr logs <project> --until '<regexp>'`
   (exit code 1 if it hasn't within `--timeout`, default 1m). Never plain `runr logs -f`:
   it doesn't return.
