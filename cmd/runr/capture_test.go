@@ -3,7 +3,6 @@
 package main
 
 import (
-	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -28,18 +27,6 @@ func startCaptureSession(t *testing.T) (dir string) {
 	waitOutput(t, sess.out, "│ api up")
 	waitOutput(t, sess.out, "│ worker up")
 	return dir
-}
-
-// exitCode returns the code runr would exit with after err.
-func exitCode(err error) int {
-	var ee *exitError
-	switch {
-	case err == nil:
-		return 0
-	case errors.As(err, &ee):
-		return ee.code
-	}
-	return 1
 }
 
 func TestCaptureCommand(t *testing.T) {

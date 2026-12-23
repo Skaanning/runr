@@ -62,6 +62,8 @@ Works on Linux, macOS and Windows.
   theme, the root, the launcher's animation) live apart from it, in `local.toml`.
 - **Worktrees:** `runr up backend --worktree ../app-fix` runs the projects of that repository
   from a `git worktree` instead, handy for coding agents working in one.
+- **A project's setup for any command:** `runr exec api -- go test ./...` runs tests,
+  migrations or scripts in api's directory with its env file and `env` values.
 - **Detach and come back:** `d` leaves a session running in the background (or start it
   that way with `runr up -d`); `runr attach` or the launcher brings its running view back.
   `D` and `Q` detach or stop and go to the launcher instead of quitting. Closing the
@@ -185,6 +187,7 @@ The [guide](docs/guide.md) covers everything else:
 - [The launcher](docs/guide.md#the-launcher) and [the running view](docs/guide.md#the-running-view), with all their keys,
   and [typing into a program](docs/guide.md#typing-into-a-program)
 - [Saving logs](docs/guide.md#saving-logs), [detaching](docs/guide.md#detaching),
+  [running a command with a project's setup](docs/guide.md#running-a-command-with-a-projects-setup),
   [talking to a running session](docs/guide.md#talking-to-a-running-session),
   [using runr from an AI coding agent](docs/guide.md#using-runr-from-an-ai-coding-agent)
   and [Git](docs/guide.md#git)

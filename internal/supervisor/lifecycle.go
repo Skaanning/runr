@@ -352,30 +352,13 @@ func StopSpec(p *config.Project, dir string, base []string, timeout time.Duratio
 // resolved dir if ""), which must exist, with the layered environment
 // (base, runr defaults, TERM on a terminal, env_file, env).
 func commandSpec(p *config.Project, command, dir string, base []string, pty bool, timeout time.Duration) (proc.Spec, error) {
-	if dir == "" {
-		var err error
-		if dir, err = p.ResolvedDir(); err != nil {
-			return proc.Spec{}, err
-		}
+	dir, err := RunDir(p, dir)
+	if err != nil {
+		return proc.Spec{}, err
 	}
-	// The dir is checked before starting (config.Validate), but it can
-	// disappear later, e.g. before a restart.
-	if fi, err := os.Stat(dir); err != nil {
-		return proc.Spec{}, fmt.Errorf("dir %s does not exist", dir)
-	} else if !fi.IsDir() {
-		return proc.Spec{}, fmt.Errorf("dir %s is not a directory", dir)
-	}
-	var fileVars map[string]string
-	if p.EnvFile != "" {
-		envFile, err := p.ResolvedEnvFile()
-		if err != nil {
-			return proc.Spec{}, err
-		}
-		if envFile != "" {
-			if fileVars, err = proc.LoadEnvFile(envFile); err != nil {
-				return proc.Spec{}, err
-			}
-		}
+	layers, err := EnvLayers(p)
+	if err != nil {
+		return proc.Spec{}, err
 	}
 	var termEnv map[string]string
 	if pty {
@@ -384,10 +367,48 @@ func commandSpec(p *config.Project, command, dir string, base []string, pty bool
 	return proc.Spec{
 		Command: command,
 		Dir:     dir,
-		Env:     proc.BuildEnv(base, proc.DefaultEnv, termEnv, fileVars, p.Env),
+		Env:     proc.BuildEnv(base, append([]map[string]string{proc.DefaultEnv, termEnv}, layers...)...),
 		PTY:     pty,
 		// Processes left behind by the command get as long to stop as the
 		// command itself does.
 		LeftoverTimeout: timeout,
 	}, nil
+}
+
+// RunDir returns the directory p's program runs in: dir, or p's resolved
+// dir if "". It must exist.
+func RunDir(p *config.Project, dir string) (string, error) {
+	if dir == "" {
+		var err error
+		if dir, err = p.ResolvedDir(); err != nil {
+			return "", err
+		}
+	}
+	// The dir is checked before starting (config.Validate), but it can
+	// disappear later, e.g. before a restart.
+	if fi, err := os.Stat(dir); err != nil {
+		return "", fmt.Errorf("dir %s does not exist", dir)
+	} else if !fi.IsDir() {
+		return "", fmt.Errorf("dir %s is not a directory", dir)
+	}
+	return dir, nil
+}
+
+// EnvLayers returns the variables runr puts on top of its own environment
+// for p's program, lowest first: its env_file's, then its env (see
+// proc.BuildEnv). runr exec uses them too.
+func EnvLayers(p *config.Project) ([]map[string]string, error) {
+	var fileVars map[string]string
+	if p.EnvFile != "" {
+		envFile, err := p.ResolvedEnvFile()
+		if err != nil {
+			return nil, err
+		}
+		if envFile != "" {
+			if fileVars, err = proc.LoadEnvFile(envFile); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return []map[string]string{fileVars, p.Env}, nil
 }

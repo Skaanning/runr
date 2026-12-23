@@ -10,6 +10,7 @@ Everything about using runr. For a short introduction, see the [README](../READM
 - [The running view](#the-running-view): [errors](#errors), [typing into a program](#typing-into-a-program)
 - [Saving logs](#saving-logs)
 - [Detaching](#detaching): [attaching again](#attaching-to-a-session)
+- [Running a command with a project's setup](#running-a-command-with-a-projects-setup)
 - [Talking to a running session](#talking-to-a-running-session)
 - [Using runr from an AI coding agent](#using-runr-from-an-ai-coding-agent)
 - [Git](#git)
@@ -41,6 +42,7 @@ Everything about using runr. For a short introduction, see the [README](../READM
 | `runr status [--json]` | Show the runr sessions running in the background or in other terminals, and their processes (see [Talking to a running session](#talking-to-a-running-session)) |
 | `runr logs [name...] [-n N] [-f] [--errors] [--until RE] [--since-start]` | Print a running session's recent output, keep following it, or wait for a line |
 | `runr capture [name...] [--errors] [--until RE] -- <command>` | Run a command, then print what the session's projects logged while it ran |
+| `runr exec <name> [--worktree <dir>] -- <command>` | Run a command in a project's directory with its environment (see [Running a command with a project's setup](#running-a-command-with-a-projects-setup)) |
 | `runr start\|stop\|restart <name...> [--wait]` | Start, stop or restart projects and groups in a running session; `--wait` reports how it went; `start` and `restart` take `--worktree <dir>` too |
 | `runr down [--force]` | Stop a running session, as `q` does there; `--force` kills its processes |
 | `runr attach [--session <pid>]` | Open the running view of a session running in the background or in another terminal (see [Attaching to a session](#attaching-to-a-session)) |
@@ -573,6 +575,31 @@ search, git, typing into `pty = true` projects.
 
 The view uses the session's own config, as it was when the session started.
 
+## Running a command with a project's setup
+
+`runr exec` runs a command the way runr runs the project's own: in its directory, with the
+environment runr gives it. Tests, migrations and one-off scripts then see the same database
+URL, port and keys as the program, without retyping them or sourcing the env file by hand:
+
+```bash
+runr exec api -- go test ./...
+runr exec api -- go run ./cmd/migrate up
+runr exec api -- sh -c 'psql "$DATABASE_URL"'      # a shell, for $VARIABLES and pipes
+runr exec api --worktree . -- go test ./...         # in the project's dir in this worktree
+```
+
+The environment is yours, then the project's `env_file`, then its `env`, as in
+[How processes are run](#how-processes-are-run), without the variables runr adds for
+programs that write to a pipe (`FORCE_COLOR` and so on): the command has your terminal. The
+directory is the project's `dir`, with `$RUNR_ROOT` and `~` expanded; `--worktree` picks the
+same place in another work tree, as in [Worktrees](#worktrees) (the `env_file` is still
+read from the configured dir).
+
+The command runs without a shell, gets your terminal and Ctrl+C, and runr exits with its
+exit code, or with 2 when it couldn't run it (an unknown project, a missing env file). No
+session needs to run, and a running one is left alone: `runr exec` doesn't follow a project
+that `runr restart --worktree` moved; pass `--worktree` for that.
+
 ## Talking to a running session
 
 Other terminals can ask a running session what it is doing, and tell it what to do: a
@@ -712,6 +739,7 @@ The commands an agent needs:
 | `runr logs api --since-start` | Only api's current run, e.g. right after a restart, without earlier runs' output |
 | `runr capture api -- curl -s localhost:8080/x` | curl's output, then only what api logged during the request; exit code curl's |
 | `runr capture worker --until 'job .* done' -- ./enqueue.sh` | Waits until the job it started has finished, and shows its lines |
+| `runr exec api -- go test ./...` | Runs a command in api's directory with api's `env_file` and `env`; no session needed; exit code the command's |
 | `runr restart api --wait` | Restarts api after a change; exit code 0 once it is ready, 1 with its last 20 lines if it crashes, is blocked or isn't ready within `--timeout` (default 1m) |
 | `runr start worker --wait` | Starts a project (and what it needs) in your session |
 | `runr logs api --until 'listening on' --timeout 2m` | Waits for a new line that matches, e.g. after a hot reload or triggering a job; exit code 1 if none came in time |
@@ -727,10 +755,12 @@ Things to tell an agent, or to keep in mind when it uses runr:
   itself, and use `--session <pid>` when several run.
 - **Exit codes mean something:** `runr status` exits 1 when no session runs, `restart --wait`
   and `start --wait` when the project didn't come up. `runr capture` exits with its
-  command's code, 1 when `--until` found no line, and 2 when it couldn't run the command.
+  command's code, 1 when `--until` found no line, and 2 when it couldn't run the command;
+  `runr exec` with its command's code, or 2.
 - **Read-only commands are safe to allow without asking:** `runr status` and `runr logs` only
   read. `start`, `stop`, `restart` and `down` change what runs. `runr capture` only reads the
-  session, but runs the command it is given, so allow it as you would that command.
+  session and `runr exec` doesn't touch it, but both run the command they are given, so
+  allow them as you would that command.
 
 To make an agent use runr, add something like this to the instructions it reads in your
 repository (`AGENTS.md`, `CLAUDE.md`, …):
@@ -753,6 +783,9 @@ the developer is watching. Don't start your own servers on the same ports.
   `runr capture <project> -- <command>` runs it and prints only the lines logged
   meanwhile. For work that goes on after the command exits (a queued job), add
   `--until '<regexp>'`.
+- To run tests, migrations or scripts with a service's settings (its env file, `env`
+  values and directory): `runr exec <project> -- <command>`, e.g.
+  `runr exec api -- go test ./...`. Don't source env files by hand.
 - After changing a service, restart it and check it came up:
   `runr restart <project> --wait`. On failure it prints the project's last lines.
 - Working in a git worktree? Add `--worktree .` to `runr up`, `runr start` and

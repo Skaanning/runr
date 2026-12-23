@@ -52,3 +52,15 @@ func TestExitCodes(t *testing.T) {
 		}
 	}
 }
+
+// exitCode returns the code runr would exit with after err.
+func exitCode(err error) int {
+	var ee *exitError
+	switch {
+	case err == nil:
+		return 0
+	case errors.As(err, &ee):
+		return ee.code
+	}
+	return 1
+}

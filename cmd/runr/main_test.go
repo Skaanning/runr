@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -24,6 +25,11 @@ const sleepEnv = "RUNR_TEST_SLEEP"
 // exits with the variable's value as its code (runr capture, runr exec).
 const exitEnv = "RUNR_TEST_EXIT"
 
+// printEnv makes the test binary a command that prints its working
+// directory ("dir=…") and the variables named in the value, comma-separated
+// ("KEY=value", or "KEY unset"), for runr exec.
+const printEnv = "RUNR_TEST_PRINTENV"
+
 func TestMain(m *testing.M) {
 	tmp := ""
 	if os.Getenv(config.LocalEnvVar) == "" {
@@ -38,6 +44,18 @@ func TestMain(m *testing.M) {
 	if text := os.Getenv(sleepEnv); text != "" {
 		fmt.Println(text)
 		time.Sleep(time.Minute)
+		os.Exit(0)
+	}
+	if keys := os.Getenv(printEnv); keys != "" {
+		wd, _ := os.Getwd()
+		fmt.Println("dir=" + wd)
+		for _, k := range strings.Split(keys, ",") {
+			if v, ok := os.LookupEnv(k); ok {
+				fmt.Println(k + "=" + v)
+			} else {
+				fmt.Println(k + " unset")
+			}
+		}
 		os.Exit(0)
 	}
 	if code := os.Getenv(exitEnv); code != "" {
