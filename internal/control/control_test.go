@@ -263,6 +263,75 @@ func TestLogsSinceStart(t *testing.T) {
 	}
 }
 
+func TestLogsAfter(t *testing.T) {
+	old := followEvery
+	followEvery = time.Millisecond
+	t.Cleanup(func() { followEvery = old })
+	target := newTarget()
+	target.logs = supervisor.NewLogs(2)
+	l := target.logs
+	l.Append("db", supervisor.Stdout, "d1")  // 1
+	l.Append("api", supervisor.Stdout, "a1") // 2
+	l.Append("api", supervisor.Stdout, "a2") // 3
+	s := listen(t, shortDir(t), target, 1)
+
+	replies, _ := collect(t, s.Path(), Request{Op: OpStatus})
+	if got := replies[0].Status.LastSeq; got != 3 {
+		t.Fatalf("LastSeq = %d", got)
+	}
+	l.Append("db", supervisor.Stdout, "d2")  // 4
+	l.Append("api", supervisor.Stdout, "a3") // 5: pushes a1 out
+	l.Append("api", supervisor.Stdout, "a4") // 6: pushes a2 out
+
+	cases := []struct {
+		req     Request
+		want    []string
+		trimmed []string
+	}{
+		{Request{Op: OpLogs, After: 2}, []string{"d2", "a3", "a4"}, []string{"api"}}, // a2 is lost
+		{Request{Op: OpLogs, After: 3}, []string{"d2", "a3", "a4"}, nil},
+		{Request{Op: OpLogs, After: 3, Names: []string{"db"}}, []string{"d2"}, nil},
+		{Request{Op: OpLogs, After: 5}, []string{"a4"}, nil},
+		{Request{Op: OpLogs, After: 6}, nil, nil},
+	}
+	for _, c := range cases {
+		replies, err := collect(t, s.Path(), c.req)
+		if err != nil {
+			t.Fatalf("%+v: %v", c.req, err)
+		}
+		if got := lineTexts(replies); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%+v: %q, want %q", c.req, got, c.want)
+		}
+		var trimmed []string
+		for _, r := range replies {
+			trimmed = append(trimmed, r.Trimmed...)
+		}
+		if !reflect.DeepEqual(trimmed, c.trimmed) {
+			t.Errorf("%+v: trimmed %q, want %q", c.req, trimmed, c.trimmed)
+		}
+	}
+
+	// Following from After with nothing newer yet: only new lines come,
+	// never the older ones again.
+	got := make(chan string, 10)
+	go Do(s.Path(), Request{Op: OpLogs, After: 6, Follow: true}, func(r Reply) error {
+		if r.Line != nil {
+			got <- r.Line.Text
+		}
+		return nil
+	})
+	time.Sleep(20 * time.Millisecond)
+	l.Append("db", supervisor.Stdout, "d3")
+	select {
+	case text := <-got:
+		if text != "d3" {
+			t.Errorf("first followed line %q", text)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("no followed line")
+	}
+}
+
 func TestLogsFollow(t *testing.T) {
 	old := followEvery
 	followEvery = time.Millisecond

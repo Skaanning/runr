@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 
@@ -18,6 +19,10 @@ const mainEnv = "RUNR_TEST_MAIN"
 // variable's value, then sleeps for a minute. Checked first: a host's
 // projects inherit mainEnv.
 const sleepEnv = "RUNR_TEST_SLEEP"
+
+// exitEnv makes the test binary a command that prints "child ran" and
+// exits with the variable's value as its code (runr capture, runr exec).
+const exitEnv = "RUNR_TEST_EXIT"
 
 func TestMain(m *testing.M) {
 	tmp := ""
@@ -34,6 +39,11 @@ func TestMain(m *testing.M) {
 		fmt.Println(text)
 		time.Sleep(time.Minute)
 		os.Exit(0)
+	}
+	if code := os.Getenv(exitEnv); code != "" {
+		fmt.Println("child ran")
+		n, _ := strconv.Atoi(code)
+		os.Exit(n)
 	}
 	if os.Getenv(mainEnv) != "" {
 		main()

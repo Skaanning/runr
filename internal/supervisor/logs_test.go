@@ -3,6 +3,7 @@ package supervisor
 import (
 	"fmt"
 	"reflect"
+	"slices"
 	"strconv"
 	"sync"
 	"testing"
@@ -226,5 +227,34 @@ func TestLogsInsert(t *testing.T) {
 	// New lines continue after the highest sequence number.
 	if line := l.Append("api", Stdout, "next"); line.Seq != 14 {
 		t.Errorf("seq after Insert = %d", line.Seq)
+	}
+}
+
+func TestLogsLastSeqAndDropped(t *testing.T) {
+	l := NewLogs(2)
+	if l.LastSeq() != 0 || l.Dropped(0) != nil {
+		t.Fatal("empty store")
+	}
+	l.Append("a", Stdout, "a1") // 1
+	l.Append("b", Stdout, "b1") // 2
+	l.Append("a", Stdout, "a2") // 3
+	l.Append("a", Stdout, "a3") // 4: pushes a1 out
+	if l.LastSeq() != 4 {
+		t.Errorf("LastSeq = %d", l.LastSeq())
+	}
+	cases := []struct {
+		seq      uint64
+		projects []string
+		want     []string
+	}{
+		{0, nil, []string{"a"}},
+		{1, nil, nil}, // a1 is 1: not after it
+		{0, []string{"b"}, nil},
+		{0, []string{"a", "b"}, []string{"a"}},
+	}
+	for _, c := range cases {
+		if got := l.Dropped(c.seq, c.projects...); !slices.Equal(got, c.want) {
+			t.Errorf("Dropped(%d, %v) = %v, want %v", c.seq, c.projects, got, c.want)
+		}
 	}
 }

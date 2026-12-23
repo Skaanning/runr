@@ -273,7 +273,7 @@ func (s *Server) status() Status {
 	s.mu.Lock()
 	views := s.views
 	s.mu.Unlock()
-	st := Status{Pid: s.info.Pid, Started: s.info.Started, Titles: s.info.Titles, Host: s.info.Host, Attached: views, Processes: []Process{}}
+	st := Status{Pid: s.info.Pid, Started: s.info.Started, Titles: s.info.Titles, Host: s.info.Host, Attached: views, Processes: []Process{}, LastSeq: s.target.Logs().LastSeq()}
 	for _, in := range infos {
 		p := Process{
 			Name:      in.Name,
@@ -380,10 +380,20 @@ func (s *Server) logs(enc *json.Encoder, req Request, gone <-chan struct{}) {
 	if req.Follow {
 		changed = logs.Changed() // before the snapshot, so no line is missed
 	}
-	lines := logs.Combined(req.Names...)
-	var last uint64
+	var lines []supervisor.LogLine
+	if req.After > 0 {
+		lines = logs.Since(req.After, req.Names...)
+	} else {
+		lines = logs.Combined(req.Names...)
+	}
+	last := req.After
 	if n := len(lines); n > 0 {
 		last = lines[n-1].Seq
+	}
+	if req.After > 0 {
+		if dropped := logs.Dropped(req.After, req.Names...); len(dropped) > 0 && enc.Encode(Reply{Trimmed: dropped}) != nil {
+			return
+		}
 	}
 	if req.SinceStart {
 		var trimmed []string

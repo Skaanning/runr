@@ -127,6 +127,28 @@ func (l *Logs) Since(seq uint64, projects ...string) []LogLine {
 	return merge(parts)
 }
 
+// LastSeq returns the sequence number of the newest line stored; 0: none.
+func (l *Logs) LastSeq() uint64 {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.seq
+}
+
+// Dropped returns the projects (all if none are given) that had lines
+// after sequence number seq pushed out of their buffer, sorted.
+func (l *Logs) Dropped(seq uint64, projects ...string) []string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	var out []string
+	for name, buf := range l.buffers {
+		if buf.dropped > seq && (len(projects) == 0 || slices.Contains(projects, name)) {
+			out = append(out, name)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
 // Lines returns a copy of a project's buffered lines, oldest first.
 func (l *Logs) Lines(project string) []LogLine {
 	l.mu.Lock()
@@ -186,6 +208,7 @@ type ring struct {
 	lines    []LogLine
 	start    int // index of the oldest line once the buffer is full
 	n        int
+	dropped  uint64 // Seq of the newest line pushed out; 0: none
 }
 
 func (r *ring) push(line LogLine) {
@@ -194,6 +217,7 @@ func (r *ring) push(line LogLine) {
 		r.n++
 		return
 	}
+	r.dropped = r.lines[r.start].Seq
 	r.lines[r.start] = line
 	r.start = (r.start + 1) % r.capacity
 }

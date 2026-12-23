@@ -71,7 +71,10 @@ type Request struct {
 	// SinceStart (logs): only lines of each project's most recent run, from
 	// its "starting:" line on; none of projects never started.
 	SinceStart bool `json:"since_start,omitempty"`
-	Force      bool `json:"force,omitempty"` // down: kill instead of stopping gracefully
+	// After (logs): only lines with a higher Seq, e.g. Status.LastSeq from
+	// before something happened (runr capture).
+	After uint64 `json:"after,omitempty"`
+	Force bool   `json:"force,omitempty"` // down: kill instead of stopping gracefully
 
 	// Dirs are directories to run projects in instead of their configured
 	// ones, by project (start, restart): set before they start, and kept.
@@ -84,9 +87,8 @@ type Reply struct {
 	Status *Status `json:"status,omitempty"`
 	Line   *Line   `json:"line,omitempty"`
 
-	// Trimmed (logs, with SinceStart, before the lines): projects whose
-	// run began before the oldest line still kept, so its first lines are
-	// missing.
+	// Trimmed (logs, with SinceStart or After, before the lines): projects
+	// whose first lines asked for are no longer kept.
 	Trimmed []string `json:"trimmed,omitempty"`
 }
 
@@ -98,6 +100,7 @@ type Status struct {
 	Host      bool      `json:"host,omitempty"` // runs in the background, shown by attached views
 	Attached  int       `json:"attached"`       // views attached now (runr attach)
 	Processes []Process `json:"processes"`
+	LastSeq   uint64    `json:"last_seq,omitempty"` // of the newest log line (see Line)
 }
 
 // Has reports whether the session has a project of that name.

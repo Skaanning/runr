@@ -40,6 +40,7 @@ Everything about using runr. For a short introduction, see the [README](../READM
 | `runr theme [name]` | List the color themes (the current one marked with `*`), or set one |
 | `runr status [--json]` | Show the runr sessions running in the background or in other terminals, and their processes (see [Talking to a running session](#talking-to-a-running-session)) |
 | `runr logs [name...] [-n N] [-f] [--errors] [--until RE] [--since-start]` | Print a running session's recent output, keep following it, or wait for a line |
+| `runr capture [name...] [--errors] [--until RE] -- <command>` | Run a command, then print what the session's projects logged while it ran |
 | `runr start\|stop\|restart <name...> [--wait]` | Start, stop or restart projects and groups in a running session; `--wait` reports how it went; `start` and `restart` take `--worktree <dir>` too |
 | `runr down [--force]` | Stop a running session, as `q` does there; `--force` kills its processes |
 | `runr attach [--session <pid>]` | Open the running view of a session running in the background or in another terminal (see [Attaching to a session](#attaching-to-a-session)) |
@@ -621,6 +622,40 @@ Projects that haven't started yet print nothing. If a run is longer than what ru
 a note on stderr says its first lines are gone. Sessions started by a runr older than
 `--since-start` refuse it; start them again.
 
+`runr capture` runs a command and then prints only what the session's projects logged while
+it ran: what the server said about one request, a test run or a script.
+
+```console
+$ runr capture api -- curl -s localhost:8080/orders/42
+{"error":"internal server error"}
+── logged by api ──
+14:02:11.120 │ GET /orders/42
+14:02:11.121 │ ERROR load order 42: pq: column "shipped_at" does not exist
+14:02:11.121 │ GET /orders/42 500 3ms
+```
+
+The command runs without a shell (`-- sh -c '…'` for one), with your terminal, and Ctrl+C
+goes to it. Name projects or groups before `--`, or none for all of them. After the command
+exits, runr waits `--settle` (default 500ms) for lines that come late, then prints them;
+`--errors` keeps the error lines, `-n` the last so many (default 200; a note on stderr says
+how many it left out). runr exits with the command's exit code, so a failing test run still
+fails, and with 2 when it couldn't run the command at all (no session, an unknown name).
+
+For a command that only starts work, such as enqueueing a job, `--until <regexp>` waits
+after it exits until a line matches, as `runr logs --until` does, and prints everything up
+to that line. A line logged while the command still ran counts too. If none matches within
+`--timeout` (default 1m after the command exited), runr prints what it has and exits 1, or
+with the command's code if it failed:
+
+```bash
+runr capture worker --until 'job .* (done|failed)' -- ./scripts/enqueue-job.sh
+runr capture backend --errors -- go test ./e2e/...
+```
+
+Other traffic that reaches a project at the same time, from a browser or a health check,
+shows up too. If a project logs more lines during the command than runr keeps
+(`scrollback_lines`), a note says some were lost.
+
 ```bash
 runr restart api --wait       # restart api; wait until it is ready again
 runr start worker             # add a project (and what it depends on) to the session
@@ -675,6 +710,8 @@ The commands an agent needs:
 | `runr logs api --errors -n 50` | api's recent error lines and crashes, in plain text |
 | `runr logs api -n 200` | The context around them |
 | `runr logs api --since-start` | Only api's current run, e.g. right after a restart, without earlier runs' output |
+| `runr capture api -- curl -s localhost:8080/x` | curl's output, then only what api logged during the request; exit code curl's |
+| `runr capture worker --until 'job .* done' -- ./enqueue.sh` | Waits until the job it started has finished, and shows its lines |
 | `runr restart api --wait` | Restarts api after a change; exit code 0 once it is ready, 1 with its last 20 lines if it crashes, is blocked or isn't ready within `--timeout` (default 1m) |
 | `runr start worker --wait` | Starts a project (and what it needs) in your session |
 | `runr logs api --until 'listening on' --timeout 2m` | Waits for a new line that matches, e.g. after a hot reload or triggering a job; exit code 1 if none came in time |
@@ -689,9 +726,11 @@ Things to tell an agent, or to keep in mind when it uses runr:
 - **`runr down` stops the whole session.** An agent should only stop a session it started
   itself, and use `--session <pid>` when several run.
 - **Exit codes mean something:** `runr status` exits 1 when no session runs, `restart --wait`
-  and `start --wait` when the project didn't come up.
+  and `start --wait` when the project didn't come up. `runr capture` exits with its
+  command's code, 1 when `--until` found no line, and 2 when it couldn't run the command.
 - **Read-only commands are safe to allow without asking:** `runr status` and `runr logs` only
-  read. `start`, `stop`, `restart` and `down` change what runs.
+  read. `start`, `stop`, `restart` and `down` change what runs. `runr capture` only reads the
+  session, but runs the command it is given, so allow it as you would that command.
 
 To make an agent use runr, add something like this to the instructions it reads in your
 repository (`AGENTS.md`, `CLAUDE.md`, …):
@@ -710,6 +749,10 @@ the developer is watching. Don't start your own servers on the same ports.
   To wait for something to show up in the logs: `runr logs <project> --until '<regexp>'`
   (exit code 1 if it hasn't within `--timeout`, default 1m). Never plain `runr logs -f`:
   it doesn't return.
+- To see what a service logs for one request, test or script:
+  `runr capture <project> -- <command>` runs it and prints only the lines logged
+  meanwhile. For work that goes on after the command exits (a queued job), add
+  `--until '<regexp>'`.
 - After changing a service, restart it and check it came up:
   `runr restart <project> --wait`. On failure it prints the project's last lines.
 - Working in a git worktree? Add `--worktree .` to `runr up`, `runr start` and
