@@ -52,6 +52,12 @@ func newEnvCmd() *cobra.Command {
 				base = os.Environ()
 			}
 			vars := proc.BuildEnv(base, layers...)
+			if len(vars) == 0 {
+				// Without this an empty output looks like a failure that
+				// printed nothing; stdout stays empty for eval.
+				fmt.Fprintf(cmd.ErrOrStderr(), "runr: %s gets no variables from runr: its env_file and env set none\n", name)
+				return nil
+			}
 			slices.Sort(vars)
 			format := plainVar
 			switch {

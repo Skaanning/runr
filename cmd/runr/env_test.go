@@ -36,6 +36,7 @@ func envProject(t *testing.T) string {
 	saveProjects(t, map[string]*config.Project{
 		"api":    {Dir: dir, Cmd: "run", EnvFile: ".env", Env: vars},
 		"broken": {Dir: dir, Cmd: "run", EnvFile: "missing.env"},
+		"plain":  {Dir: dir, Cmd: "run"},
 	})
 	return dir
 }
@@ -68,6 +69,18 @@ func TestEnvCommand(t *testing.T) {
 	out = mustRun(t, "env", "api", "--powershell")
 	if !strings.Contains(out, "$env:QUOTES = 'it''s \"quoted\"'\n") {
 		t.Errorf("--powershell:\n%s", out)
+	}
+
+	// No variables: nothing on stdout, a note on stderr.
+	for _, flag := range []string{"", "--export", "--powershell"} {
+		args := []string{"env", "plain"}
+		if flag != "" {
+			args = append(args, flag)
+		}
+		out, errOut, err := run(t, args...)
+		if err != nil || out != "" || errOut != "runr: plain gets no variables from runr: its env_file and env set none\n" {
+			t.Errorf("%v: err %v, out %q, stderr %q", args, err, out, errOut)
+		}
 	}
 
 	for _, c := range []struct {

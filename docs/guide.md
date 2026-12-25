@@ -612,7 +612,8 @@ runr env api --powershell | Invoke-Expression   # PowerShell: $env:KEY = 'value'
 ```
 
 The values are quoted so that the shell gets them back unchanged, spaces, quotes, `$` and
-newlines included. Env files often hold secrets: `runr env` prints them, `runr exec` only
+newlines included. A project without variables of its own prints nothing, and says so on
+stderr. Env files often hold secrets: `runr env` prints them, `runr exec` only
 hands them to the command.
 
 ## Talking to a running session
