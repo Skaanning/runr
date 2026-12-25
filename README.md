@@ -63,7 +63,8 @@ Works on Linux, macOS and Windows.
 - **Worktrees:** `runr up backend --worktree ../app-fix` runs the projects of that repository
   from a `git worktree` instead, handy for coding agents working in one.
 - **A project's setup for any command:** `runr exec api -- go test ./...` runs tests,
-  migrations or scripts in api's directory with its env file and `env` values.
+  migrations or scripts in api's directory with its env file and `env` values;
+  `runr env api` prints them, or exports them into your shell.
 - **Detach and come back:** `d` leaves a session running in the background (or start it
   that way with `runr up -d`); `runr attach` or the launcher brings its running view back.
   `D` and `Q` detach or stop and go to the launcher instead of quitting. Closing the

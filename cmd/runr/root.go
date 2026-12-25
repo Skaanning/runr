@@ -63,6 +63,7 @@ func newRootCmd() *cobra.Command {
 		newLogsCmd(),
 		newCaptureCmd(),
 		newExecCmd(),
+		newEnvCmd(),
 		newActionCmd(actions[0]),
 		newActionCmd(actions[1]),
 		newActionCmd(actions[2]),

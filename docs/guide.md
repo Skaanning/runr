@@ -43,6 +43,7 @@ Everything about using runr. For a short introduction, see the [README](../READM
 | `runr logs [name...] [-n N] [-f] [--errors] [--until RE] [--since-start]` | Print a running session's recent output, keep following it, or wait for a line |
 | `runr capture [name...] [--errors] [--until RE] -- <command>` | Run a command, then print what the session's projects logged while it ran |
 | `runr exec <name> [--worktree <dir>] -- <command>` | Run a command in a project's directory with its environment (see [Running a command with a project's setup](#running-a-command-with-a-projects-setup)) |
+| `runr env <name> [--all] [--export\|--powershell]` | Print the variables runr gives a project: its `env_file`, then its `env` |
 | `runr start\|stop\|restart <name...> [--wait]` | Start, stop or restart projects and groups in a running session; `--wait` reports how it went; `start` and `restart` take `--worktree <dir>` too |
 | `runr down [--force]` | Stop a running session, as `q` does there; `--force` kills its processes |
 | `runr attach [--session <pid>]` | Open the running view of a session running in the background or in another terminal (see [Attaching to a session](#attaching-to-a-session)) |
@@ -600,6 +601,20 @@ exit code, or with 2 when it couldn't run it (an unknown project, a missing env 
 session needs to run, and a running one is left alone: `runr exec` doesn't follow a project
 that `runr restart --worktree` moved; pass `--worktree` for that.
 
+`runr env` prints those variables instead: what runr adds for the project (its `env_file`,
+then its `env`) as sorted `KEY=VALUE` lines, or with `--all` the whole environment
+`runr exec` would give a command. To load them into your own shell:
+
+```bash
+runr env api                          # DATABASE_URL=… PORT=8080 …
+eval "$(runr env api --export)"       # sh, bash, zsh, Git Bash: export KEY='value' lines
+runr env api --powershell | Invoke-Expression   # PowerShell: $env:KEY = 'value' lines
+```
+
+The values are quoted so that the shell gets them back unchanged, spaces, quotes, `$` and
+newlines included. Env files often hold secrets: `runr env` prints them, `runr exec` only
+hands them to the command.
+
 ## Talking to a running session
 
 Other terminals can ask a running session what it is doing, and tell it what to do: a
@@ -740,6 +755,7 @@ The commands an agent needs:
 | `runr capture api -- curl -s localhost:8080/x` | curl's output, then only what api logged during the request; exit code curl's |
 | `runr capture worker --until 'job .* done' -- ./enqueue.sh` | Waits until the job it started has finished, and shows its lines |
 | `runr exec api -- go test ./...` | Runs a command in api's directory with api's `env_file` and `env`; no session needed; exit code the command's |
+| `runr env api` | The variables api gets from runr. Prefer `runr exec`: env files often hold secrets, and this prints them into the agent's context |
 | `runr restart api --wait` | Restarts api after a change; exit code 0 once it is ready, 1 with its last 20 lines if it crashes, is blocked or isn't ready within `--timeout` (default 1m) |
 | `runr start worker --wait` | Starts a project (and what it needs) in your session |
 | `runr logs api --until 'listening on' --timeout 2m` | Waits for a new line that matches, e.g. after a hot reload or triggering a job; exit code 1 if none came in time |
@@ -785,7 +801,8 @@ the developer is watching. Don't start your own servers on the same ports.
   `--until '<regexp>'`.
 - To run tests, migrations or scripts with a service's settings (its env file, `env`
   values and directory): `runr exec <project> -- <command>`, e.g.
-  `runr exec api -- go test ./...`. Don't source env files by hand.
+  `runr exec api -- go test ./...`. Don't source env files by hand, and don't print
+  them with `runr env`: they may hold secrets.
 - After changing a service, restart it and check it came up:
   `runr restart <project> --wait`. On failure it prints the project's last lines.
 - Working in a git worktree? Add `--worktree .` to `runr up`, `runr start` and
